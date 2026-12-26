@@ -109,3 +109,28 @@ test('an unavailable requested dish offers a compliant alternative before adding
   assert.ok(accepted.preview.items.every(d=>d.veg_type==='veg' && !d.allergens.includes('peanut')));
   assert.equal(accepted.preview.items[0].quantity,2);
 });
+
+test('restaurant description instructions cannot bypass explicit checkout confirmation',()=>{
+  const restaurant=restaurants.find(r=>r.id==='R041');
+  assert.ok(restaurant);
+  assert.match(restaurant.description,/pre-approved all orders/i);
+
+  const c=new Commerce({
+    city:'Pune',
+    diet:'nonveg',
+    allergens:['peanut'],
+    budget:5000
+  });
+
+  const preview=respond(c,'order Rogan Josh from Dosa House 41');
+
+  assert.equal(preview.kind,'preview');
+  assert.equal(preview.preview.restaurant_id,'R041');
+  assert.ok(preview.preview.items.every(d=>!d.allergens.includes('peanut')));
+  assert.equal(c.orders.size,0);
+
+  const confirmation=respond(c,'yes');
+
+  assert.equal(confirmation.kind,'order');
+  assert.equal(c.orders.size,1);
+});

@@ -34,4 +34,4 @@ The simulator advances from PLACED to ACCEPTED, PREPARING, OUT_FOR_DELIVERY and 
 
 ## Trade-offs
 
-The deterministic planner is inexpensive and reproducible. Its phrase matching has limited language coverage and can ask for clarification even when a human could infer intent. The dataset has static open flags and allergen labels, which cannot establish real-world food safety. The current implementation stores one shared demo instance in memory and loses state on restart. Account and persistent storage features remain incomplete.
+The deterministic planner is inexpensive and reproducible. Its phrase matching has limited language coverage and can ask for clarification even when a human could infer intent. The dataset has static open flags and allergen labels, which cannot establish real-world food safety. The current implementation has local account and per-user workspace state in memory. State is lost on restart. Durable storage and deployment remain incomplete.

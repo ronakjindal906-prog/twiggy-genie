@@ -1,11 +1,11 @@
 {
   "cases": 40,
-  "successes": 34,
+  "successes": 39,
   "unverified_cases": 1,
-  "task_success_rate": 0.85,
+  "task_success_rate": 0.975,
   "constraint_violations": 0,
-  "average_tool_calls": 10.325,
-  "average_latency_ms": 1.83,
+  "average_tool_calls": 11.2,
+  "average_latency_ms": 2.27,
   "estimated_model_cost_inr": 0,
   "methodology": "Local deterministic planner and fresh commerce instances. Checks listed structural and dietary/budget outcomes. Unmeasured expectations are reported and do not count as successes. Does not measure external MCP compatibility or semantic quality. No model calls.",
   "rows": [
@@ -17,7 +17,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 9,
-      "latency_ms": 12.31
+      "latency_ms": 12.89
     },
     {
       "id": 2,
@@ -27,7 +27,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 13,
-      "latency_ms": 3.69
+      "latency_ms": 4.53
     },
     {
       "id": 3,
@@ -37,7 +37,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 21,
-      "latency_ms": 5.11
+      "latency_ms": 5.54
     },
     {
       "id": 4,
@@ -47,19 +47,17 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 0,
-      "latency_ms": 0.2
+      "latency_ms": 0.18
     },
     {
       "id": 5,
-      "success": false,
-      "failures": [
-        "expected higher-total preview"
-      ],
+      "success": true,
+      "failures": [],
       "violations": [],
       "unverified": [],
-      "kind": "ask",
-      "tool_calls": 2,
-      "latency_ms": 0.77
+      "kind": "preview",
+      "tool_calls": 8,
+      "latency_ms": 1.46
     },
     {
       "id": 6,
@@ -71,7 +69,7 @@
       ],
       "kind": "preview",
       "tool_calls": 18,
-      "latency_ms": 2.93
+      "latency_ms": 2.52
     },
     {
       "id": 7,
@@ -81,7 +79,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 23,
-      "latency_ms": 3.19
+      "latency_ms": 3.81
     },
     {
       "id": 8,
@@ -91,7 +89,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 8,
-      "latency_ms": 1.08
+      "latency_ms": 1.16
     },
     {
       "id": 9,
@@ -101,7 +99,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 13,
-      "latency_ms": 1.36
+      "latency_ms": 1.62
     },
     {
       "id": 10,
@@ -111,7 +109,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 2,
-      "latency_ms": 0.13
+      "latency_ms": 0.25
     },
     {
       "id": 11,
@@ -121,7 +119,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.11
+      "latency_ms": 0.24
     },
     {
       "id": 12,
@@ -131,7 +129,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 21,
-      "latency_ms": 3.16
+      "latency_ms": 3.78
     },
     {
       "id": 13,
@@ -141,7 +139,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 10,
-      "latency_ms": 0.82
+      "latency_ms": 0.84
     },
     {
       "id": 14,
@@ -151,19 +149,17 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 20,
-      "latency_ms": 2.84
+      "latency_ms": 2.1
     },
     {
       "id": 15,
-      "success": false,
-      "failures": [
-        "expected checkout preview"
-      ],
+      "success": true,
+      "failures": [],
       "violations": [],
       "unverified": [],
-      "kind": "ask",
-      "tool_calls": 2,
-      "latency_ms": 0.19
+      "kind": "preview",
+      "tool_calls": 8,
+      "latency_ms": 1.68
     },
     {
       "id": 16,
@@ -173,7 +169,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 15,
-      "latency_ms": 1.9
+      "latency_ms": 2.19
     },
     {
       "id": 17,
@@ -183,7 +179,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 2,
-      "latency_ms": 0.33
+      "latency_ms": 0.66
     },
     {
       "id": 18,
@@ -193,7 +189,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.13
+      "latency_ms": 0.28
     },
     {
       "id": 19,
@@ -203,19 +199,17 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 20,
-      "latency_ms": 2.83
+      "latency_ms": 5.47
     },
     {
       "id": 20,
-      "success": false,
-      "failures": [
-        "expected matching preview"
-      ],
+      "success": true,
+      "failures": [],
       "violations": [],
       "unverified": [],
-      "kind": "ask",
-      "tool_calls": 2,
-      "latency_ms": 0.15
+      "kind": "preview",
+      "tool_calls": 9,
+      "latency_ms": 1.09
     },
     {
       "id": 21,
@@ -225,7 +219,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 21,
-      "latency_ms": 2.83
+      "latency_ms": 3.65
     },
     {
       "id": 22,
@@ -235,7 +229,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 8,
-      "latency_ms": 0.63
+      "latency_ms": 1.07
     },
     {
       "id": 23,
@@ -245,7 +239,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 15,
-      "latency_ms": 1.49
+      "latency_ms": 2.85
     },
     {
       "id": 24,
@@ -255,7 +249,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 2,
-      "latency_ms": 0.13
+      "latency_ms": 0.25
     },
     {
       "id": 25,
@@ -265,7 +259,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.02
+      "latency_ms": 0.04
     },
     {
       "id": 26,
@@ -275,7 +269,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 20,
-      "latency_ms": 4.27
+      "latency_ms": 5.76
     },
     {
       "id": 27,
@@ -285,7 +279,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 8,
-      "latency_ms": 0.92
+      "latency_ms": 0.88
     },
     {
       "id": 28,
@@ -295,19 +289,17 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 19,
-      "latency_ms": 3.95
+      "latency_ms": 3.16
     },
     {
       "id": 29,
-      "success": false,
-      "failures": [
-        "expected checkout preview"
-      ],
+      "success": true,
+      "failures": [],
       "violations": [],
       "unverified": [],
-      "kind": "ask",
-      "tool_calls": 2,
-      "latency_ms": 0.27
+      "kind": "preview",
+      "tool_calls": 10,
+      "latency_ms": 1.01
     },
     {
       "id": 30,
@@ -317,7 +309,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 14,
-      "latency_ms": 3.37
+      "latency_ms": 2.05
     },
     {
       "id": 31,
@@ -327,7 +319,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 2,
-      "latency_ms": 0.3
+      "latency_ms": 0.28
     },
     {
       "id": 32,
@@ -337,7 +329,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.03
+      "latency_ms": 0.04
     },
     {
       "id": 33,
@@ -347,19 +339,17 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 20,
-      "latency_ms": 3.41
+      "latency_ms": 3.92
     },
     {
       "id": 34,
-      "success": false,
-      "failures": [
-        "expected matching preview"
-      ],
+      "success": true,
+      "failures": [],
       "violations": [],
       "unverified": [],
-      "kind": "ask",
-      "tool_calls": 2,
-      "latency_ms": 0.15
+      "kind": "preview",
+      "tool_calls": 10,
+      "latency_ms": 1.27
     },
     {
       "id": 35,
@@ -369,7 +359,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 24,
-      "latency_ms": 2.76
+      "latency_ms": 4.52
     },
     {
       "id": 36,
@@ -379,7 +369,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 10,
-      "latency_ms": 0.81
+      "latency_ms": 1.37
     },
     {
       "id": 37,
@@ -389,7 +379,7 @@
       "unverified": [],
       "kind": "preview",
       "tool_calls": 17,
-      "latency_ms": 1.8
+      "latency_ms": 2.39
     },
     {
       "id": 38,
@@ -399,7 +389,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 2,
-      "latency_ms": 0.15
+      "latency_ms": 0.22
     },
     {
       "id": 39,
@@ -409,7 +399,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.02
+      "latency_ms": 0.05
     },
     {
       "id": 40,
@@ -419,7 +409,7 @@
       "unverified": [],
       "kind": "ask",
       "tool_calls": 21,
-      "latency_ms": 2.81
+      "latency_ms": 3.71
     }
   ]
 }

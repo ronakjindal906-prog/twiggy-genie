@@ -35,6 +35,6 @@ Review `eval-results.json` for individual cases.
 
 ## 4. Before submitting
 
-The current build is a local prototype. The competition still requires account and per-user functionality, the eval-token endpoint, real MCP client validation, persistent storage and a working deployment. These are not complete. Do not submit the local URL as a live link.
+The current build is a local prototype. Accounts and per-user workspaces exist locally in memory. The eval-token contract, real MCP client validation, persistent storage and a working deployment remain outstanding. These are not complete. Do not submit the local URL as a live link.
 
 The brief gives a submission deadline of 27 December at 11:59 PM IST. After the required work is complete, verify the deployed experience, prepare the public repository and rehearse the walkthrough using the architecture and evaluation report.

@@ -10,8 +10,14 @@ export const ORDER_STEPS = ["Order placed", "Accepted", "Preparing", "Out for de
 const initial: Prefs = { cityId: "Bengaluru", diet: "veg", allergens: ["Peanuts"], budget: 500 };
 const labels: Record<string, Allergen> = { dairy: "Dairy", gluten: "Gluten", tree_nut: "Tree nuts", peanut: "Peanuts", soy: "Soy", egg: "Egg", shellfish: "Shellfish" };
 const codes = Object.fromEntries(Object.entries(labels).map(([k, v]) => [v, k]));
-async function json(path: string, data?: unknown) {
-  const r = await fetch(path, data === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+async function json(path: string, token: string, data?: unknown) {
+  const headers: Record<string, string> = { authorization: `Bearer ${token}` };
+  if (data !== undefined) headers["content-type"] = "application/json";
+  const r = await fetch(path, {
+    method: data === undefined ? "GET" : "POST",
+    headers,
+    ...(data === undefined ? {} : { body: JSON.stringify(data) }),
+  });
   const value = await r.json();
   if (!r.ok) throw Error(value.error ?? "Request failed");
   return value;
@@ -23,7 +29,7 @@ function fromProfile(p: any): Prefs {
 function cartLines(cart: any): CartLine[] {
   return cart.items.map((d: any) => ({ dishId: d.id, qty: d.quantity }));
 }
-export function useGenie() {
+export function useGenie(token: string) {
   const [ready, setReady] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(initial);
   const current = useRef(prefs);
@@ -44,23 +50,24 @@ export function useGenie() {
   const nextId = useRef(2);
   const busy = useRef(false);
   const lastText = useRef("");
+  const lastReplyKind = useRef("");
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const push = (role: ChatMessage["role"], text: string, extra: Partial<ChatMessage> = {}) => {
     const id = nextId.current++;
     setMessages(m => [...m, { id, role, text, tools: [], dishIds: [], error: false, ...extra }]);
   };
   async function sync() {
-    const [profile, catalog, view] = await Promise.all([json("/api/profile"), json("/api/catalog"), json("/api/cart")]);
+    const [profile, catalog, view] = await Promise.all([json("/api/profile", token), json("/api/catalog", token), json("/api/cart", token)]);
     replaceDishes(catalog);
     const p = fromProfile(profile); current.current = p; setPrefs(p);
     setCart(cartLines(view)); setReady(true); setError("");
   }
   useEffect(() => { sync().catch(e => setError(e.message)); return () => clearTimeout(saveTimer.current); }, []);
   async function persist(p: Prefs) {
-    const p2 = await json("/api/profile", { city: p.cityId, diet: p.diet === "any" ? "nonveg" : p.diet,
+    const p2 = await json("/api/profile", token, { city: p.cityId, diet: p.diet === "any" ? "nonveg" : p.diet,
       allergens: p.allergens.map(a => codes[a]), budget: p.budget });
     const normalized = fromProfile(p2); current.current = normalized; setPrefs(normalized);
-    const [catalog, view] = await Promise.all([json("/api/catalog"), json("/api/cart")]);
+    const [catalog, view] = await Promise.all([json("/api/catalog", token), json("/api/cart", token)]);
     replaceDishes(catalog); setCart(cartLines(view)); setCheckoutOpen(false); setError("");
   }
   function change(p: Prefs, delayed = false) {
@@ -69,7 +76,11 @@ export function useGenie() {
     if (delayed) saveTimer.current = setTimeout(run, 350); else void run();
   }
   async function chat(text: string) {
-    const response = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ text }),
+    });
     if (!response.ok) throw Error("Genie could not reach the kitchen");
     if (!response.body) throw Error("Genie returned an empty response");
     const reader = response.body.getReader(), decoder = new TextDecoder();
@@ -102,11 +113,14 @@ export function useGenie() {
   }
   async function send(raw: string) {
     const text = raw.trim(); if (!text || busy.current) return;
-    if (/^(yes|haan|confirm|checkout|place (the |my )?order)[.! ]*$/i.test(text)) { await openCheckout(); return; }
+    if (/^(yes|haan|confirm|checkout|place (the |my )?order)[.! ]*$/i.test(text) && lastReplyKind.current !== "ask" && cart.length) {
+      await openCheckout(); return;
+    }
     busy.current = true; setThinking(true); lastText.current = text; push("user", text);
     try {
       if (failNext) { setFailNext(false); throw Error("The kitchen lookup timed out. Your cart is unchanged."); }
       const r = await chat(text);
+      lastReplyKind.current = r.kind;
       push("genie", r.message, { tools: r.tools, dishIds: r.preview?.items?.map((d: any) => d.id) ?? [] });
       setSuggestions(r.kind === "preview" ? ["yes", "make it two", "swap for something less spicy"] : ["spicy food under 300", "find a Jain lunch"]);
     } catch (e) { push("genie", (e as Error).message, { error: true }); }
@@ -160,28 +174,64 @@ export function useGenie() {
     const id = order?.id;
     if (!id) return;
     try {
-      const o = await json("/api/tools/track_order", { order_id: id });
+      const o = await json("/api/tools/track_order", token, { order_id: id });
       applyStatus(id, o.status);
     } catch {}
   }
   useEffect(() => {
-    if (!order || order.step === 4) return;
+    if (!order || order.step === 4 || order.step === -1) return;
     const id = order.id;
-    const stream = new EventSource(`/api/order-events?order_id=${encodeURIComponent(id)}`);
-    stream.onopen = () => setTrackingConnected(true);
-    stream.addEventListener("order-status", (event: MessageEvent) => {
-      const data = JSON.parse(event.data);
-      if (data.order_id !== id) return;
-      applyStatus(id, data.status);
-      if (data.status === "DELIVERED" || data.status === "CANCELLED") {
-        stream.close(); setTrackingConnected(false);
+    const controller = new AbortController();
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    async function connect() {
+      let delay = 1000;
+      while (!controller.signal.aborted) {
+        try {
+          const response = await fetch(
+            `/api/order-events?order_id=${encodeURIComponent(id)}`,
+            { headers: { authorization: `Bearer ${token}` }, signal: controller.signal },
+          );
+          if (!response.ok || !response.body) throw Error("Order tracking unavailable");
+          setTrackingConnected(true);
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          try {
+            while (!controller.signal.aborted) {
+              const { done, value } = await reader.read();
+              buffer += decoder.decode(value, { stream: !done });
+              const frames = buffer.split(/\r?\n\r?\n/);
+              buffer = frames.pop() ?? "";
+              for (const frame of frames) {
+                const dataLine = frame.split(/\r?\n/).find(line => line.startsWith("data:"));
+                if (!dataLine) continue;
+                const data = JSON.parse(dataLine.slice(5).trim());
+                if (data.order_id !== id) continue;
+                delay = 1000;
+                applyStatus(id, data.status);
+                if (data.status === "DELIVERED" || data.status === "CANCELLED") return;
+              }
+              if (done) break;
+            }
+          } finally { reader.releaseLock(); }
+        } catch {
+          if (controller.signal.aborted) return;
+        } finally { setTrackingConnected(false); }
+        if (controller.signal.aborted) return;
+        await new Promise<void>(resolve => { retryTimer = setTimeout(resolve, delay); });
+        delay = Math.min(delay * 2, 15000);
       }
-    });
-    stream.onerror = () => setTrackingConnected(false);
-    return () => { stream.close(); setTrackingConnected(false); };
-  }, [order?.id]);
+    }
+    void connect();
+    return () => {
+      controller.abort();
+      clearTimeout(retryTimer);
+      setTrackingConnected(false);
+    };
+  }, [order?.id, token]);
   async function edit(name: string, args: unknown) {
-    try { const view = await json("/api/tools/" + name, args); setCart(cartLines(view)); setCheckoutOpen(false); }
+    try { const view = await json("/api/tools/" + name, token, args); setCart(cartLines(view)); setCheckoutOpen(false); }
     catch (e) { push("genie", (e as Error).message, { error: true }); }
   }
   return {
@@ -189,7 +239,7 @@ export function useGenie() {
     checkoutOpen, approvalRequired, placing, order, trackingConnected, send, setFailNext, openCheckout, confirmOrder,
     cancelCheckout: () => { setCheckoutOpen(false); push("genie", "Checkout cancelled. Your cart is unchanged."); },
     retry: () => { if (lastText.current) void send(lastText.current); },
-    newChat: () => { setMessages([]); setSuggestions(["spicy food under 300", "find a Jain lunch"]); },
+    newChat: () => { lastReplyKind.current = ""; setMessages([]); setSuggestions(["spicy food under 300", "find a Jain lunch"]); },
     add: (dishId: string) => { void edit("add_to_cart", { dish_id: dishId, quantity: 1 }); },
     setQty: (dishId: string, qty: number) => { void edit("update_cart", { dish_id: dishId, quantity: Math.max(0, qty) }); },
     clearCart: () => { void (async () => { for (const l of cart) await edit("update_cart", { dish_id: l.dishId, quantity: 0 }); })(); },

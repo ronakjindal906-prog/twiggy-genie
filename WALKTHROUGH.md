@@ -26,4 +26,18 @@ One limitation is local availability. A requested dish may not exist in the chos
 
 ## State the limits
 
-The current project is a shared, in-memory local prototype. Account and per-user functionality, the required eval-token endpoint, external MCP-client validation, persistent storage and public deployment remain incomplete. Do not present the local URL as the submission’s live link. The walkthrough and project are both scored, so describe the actual implementation and remaining gaps accurately.
+The project has local account and per-user workspace functionality backed by memory. Persistent storage and public deployment remain incomplete. External MCP-client compatibility is unverified and the evaluator endpoint contract still needs official confirmation. Do not present the local URL as the submission’s live link. The walkthrough and project are both scored, so describe the actual implementation and remaining gaps accurately.
+
+## 20-minute rehearsal schedule
+
+- 0–2 minutes — Explain the food discovery problem and show the workspace.
+- 2–4 minutes — Walk through the React interface, planner, shared commerce layer and dataset.
+- 4–7 minutes — Filter by city and diet, inspect a dish and explain the displayed ETA.
+- 7–10 minutes — Ask for a meal under a budget, edit its quantity and show the updated preview.
+- 10–12 minutes — Confirm the order and show the simulated delivery timeline.
+- 12–14 minutes — Try my usual and explain the limits of local order memory.
+- 14–16 minutes — Describe the shared tool interface and distinguish local behavior from unverified external compatibility.
+- 16–18 minutes — Run the evaluation and explain the unverified case and measurement limits.
+- 18–20 minutes — Discuss persistence, deployment and deterministic language limitations. Answer questions using the actual implementation.
+
+The local hosting smoke check is `node scripts/check-hosting-layout.mjs` after building. Explain that the check exercises local routing only. The user reported a successful fresh-connection commerce persistence check. Durable accounts and real external MCP-client compatibility remain unverified.

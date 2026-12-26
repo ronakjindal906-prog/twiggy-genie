@@ -1,3 +1,4 @@
+import { useState, type FormEvent } from "react";
 import { Check, MapPin, ShoppingBag, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -92,7 +93,7 @@ function Hero({ g }: { g: Genie }) {
           It searches kitchens near you, respects your diet, allergens and budget, and always shows the bill before it orders.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {["spicy food under 300", "something light for breakfast"].map((s) => (
+          {["spicy food under 300", "order dosa under 300"].map((s) => (
             <Button key={s} variant="saffron" size="sm" className="rounded-full" onClick={() => ask(s)}>
               “{s}”
             </Button>
@@ -219,17 +220,16 @@ function MobileBar({ g }: { g: Genie }) {
   );
 }
 
-export function Index() {
-  const g = useGenie();
-  if (!g.ready) return <main className="min-h-screen bg-background p-8 text-foreground">{g.error || "Loading Twiggy Genie…"}</main>;
+function Workspace({ token, email, onLogout }: { token: string; email: string; onLogout: () => void }) {
+  const g = useGenie(token);
+  if (!g.ready) return <main className="min-h-screen bg-background p-8 text-foreground">{g.error || "Loading Twiggy Genie?"}</main>;
+
   return (
     <div className="min-h-screen pb-24 lg:pb-0">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-primary-foreground"
-      >
-        Skip to content
-      </a>
+      <div className="flex justify-end gap-3 border-b px-4 py-2 text-sm">
+        <span className="self-center text-muted-foreground">{email}</span>
+        <button type="button" onClick={onLogout} className="rounded-full border px-3 py-1.5 hover:bg-accent">Log out</button>
+      </div>
       <Nav g={g} />
       <main id="main" className="space-y-8 pb-12">
         <Hero g={g} />
@@ -241,10 +241,94 @@ export function Index() {
         <Preferences g={g} />
       </main>
       <footer className="border-t py-5 text-center text-xs text-muted-foreground">
-        Twiggy Genie · Local ordering demonstration · <a className="underline underline-offset-2" href="/photo-credits.html">Photo credits</a>
+        Twiggy Genie ? Local ordering demonstration ? <a className="underline underline-offset-2" href="/photo-credits.html">Photo credits</a>
       </footer>
       <MobileBar g={g} />
       <Checkout g={g} />
     </div>
   );
+}
+
+function AuthScreen({ onAuthenticated }: { onAuthenticated: (token: string, email: string) => void }) {
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/auth/" + mode, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || "Authentication failed");
+      if (!result.token || !result.email) throw Error("Invalid session response");
+      onAuthenticated(result.token, result.email);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
+      <section className="w-full max-w-md rounded-3xl border bg-card p-6 shadow-soft sm:p-8">
+        <div className="mb-7 text-center">
+          <img src="/favicon.svg" alt="" width={48} height={48} className="mx-auto mb-3 rounded-xl" />
+          <h1 className="font-display text-3xl font-medium tracking-tight">Twiggy Genie</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Your personal food ordering concierge</p>
+        </div>
+        <div className="mb-6 grid grid-cols-2 rounded-full border bg-background p-1">
+          <button type="button" onClick={() => { setMode("login"); setError(""); }} className={cn("rounded-full py-2 text-sm font-medium", mode === "login" ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>Log in</button>
+          <button type="button" onClick={() => { setMode("register"); setError(""); }} className={cn("rounded-full py-2 text-sm font-medium", mode === "register" ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>Create account</button>
+        </div>
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block space-y-1.5 text-sm font-medium">
+            Email address
+            <input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className="h-11 w-full rounded-xl border bg-background px-3 font-normal" />
+          </label>
+          <label className="block space-y-1.5 text-sm font-medium">
+            Password
+            <input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "register" ? 10 : undefined} maxLength={128} required value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === "register" ? "At least 10 characters" : "Enter your password"} className="h-11 w-full rounded-xl border bg-background px-3 font-normal" />
+          </label>
+          {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+          <Button type="submit" disabled={busy} className="h-11 w-full rounded-full">{busy ? "Please wait?" : mode === "login" ? "Log in to Twiggy Genie" : "Create your account"}</Button>
+        </form>
+        <p className="mt-5 text-center text-xs text-muted-foreground">Your cart and preferences are kept separate from other accounts.</p>
+      </section>
+    </main>
+  );
+}
+
+export function Index() {
+  const [token, setToken] = useState(() => sessionStorage.getItem("twiggy_session") || "");
+  const [email, setEmail] = useState(() => sessionStorage.getItem("twiggy_email") || "");
+
+  function acceptSession(nextToken: string, nextEmail: string) {
+    sessionStorage.setItem("twiggy_session", nextToken);
+    sessionStorage.setItem("twiggy_email", nextEmail);
+    setEmail(nextEmail);
+    setToken(nextToken);
+  }
+
+  async function logout() {
+    try {
+      await fetch("/api/auth/logout", { method: "POST", headers: { authorization: "Bearer " + token } });
+    } finally {
+      sessionStorage.removeItem("twiggy_session");
+      sessionStorage.removeItem("twiggy_email");
+      setToken("");
+      setEmail("");
+    }
+  }
+
+  if (!token) return <AuthScreen onAuthenticated={acceptSession} />;
+  return <Workspace token={token} email={email} onLogout={() => { void logout(); }} />;
 }

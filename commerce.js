@@ -31,6 +31,26 @@ export class Commerce {
     this.orders = new Map();
     this.previews = new Map();
   }
+  snapshot() {
+    const conversation = Object.fromEntries(
+      ['pending','suggestion','clarification','preferences','hinglish']
+        .filter(key => this[key] !== undefined).map(key => [key,this[key]])
+    );
+    return structuredClone({ format:1, profile:this.profile, address:this.address,
+      cart:[...this.cart], orders:[...this.orders], previews:[...this.previews], conversation });
+  }
+  static fromSnapshot(snapshot) {
+    if (snapshot?.format !== 1 || !Array.isArray(snapshot.cart) || !Array.isArray(snapshot.orders)
+      || !Array.isArray(snapshot.previews)) throw Error('Unsupported commerce snapshot');
+    const commerce = new Commerce({ ...snapshot.profile, address:snapshot.address });
+    commerce.cart = new Map(snapshot.cart);
+    commerce.orders = new Map(snapshot.orders);
+    commerce.previews = new Map(snapshot.previews);
+    for (const key of ['pending','suggestion','clarification','preferences','hinglish']) {
+      if (snapshot.conversation?.[key] !== undefined) commerce[key] = snapshot.conversation[key];
+    }
+    return commerce;
+  }
   eligible(d, extra = {}) {
     for (const diet of [this.profile.diet, extra.diet]) {
       if (diet === 'veg' && d.veg_type !== 'veg') return false;

@@ -1,8 +1,8 @@
 # Twiggy Genie
 
-A local food-ordering workspace built from the supplied Twiggy dataset. Genie turns a request into a ranked meal, shows its tool activity, and waits for checkout confirmation. The same commerce functions are available through an HTTP JSON-RPC MCP endpoint.
+A local food-ordering workspace built from the supplied Twiggy dataset. Genie turns a request into a ranked meal, shows its tool activity, and waits for checkout confirmation. The required commerce tools are also exposed through an authenticated Streamable HTTP MCP endpoint.
 
-The interface uses React and the exported components and styles from the [Lovable design](https://lovable.dev/projects/b0af5be1-d7df-44d3-ba0b-1dc262df4bde), adapted to the existing commerce API. Food photos are served locally. Where an exact match is unavailable, the menu labels a related image as a representative photo. Photo sources, authors and licenses are listed in the app’s Photo credits page and `food-photos.json`. Regenerate that page with `node scripts/generate-photo-credits.mjs`.
+The interface uses React and the exported components and styles from the [Lovable design](https://lovable.dev/projects/b0af5be1-d7df-44d3-ba0b-1dc262df4bde), adapted to the existing commerce API. Food photos are served locally. Where an exact match is unavailable, the menu labels a related image as a representative photo. Photo sources, authors and licenses are listed in the app's Photo credits page and `food-photos.json`. Regenerate that page with `node scripts/generate-photo-credits.mjs`.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ Open http://127.0.0.1:3000. The start command builds the interface before starti
 
 For further design work, see `LOVABLE_NEXT_PROMPT.md`. The repository remains the source of truth and future Lovable exports should be reviewed before merging.
 
-Try “order spicy food under 300”, then “make it two”, then “yes”. Try “my usual” after completing an order. Try “mujhe spicy veg food chahiye” and “haan” for the limited Hinglish flow. The sidebar shows the current cart and delivery timeline. Editing demo preferences resets the workspace.
+Try "order spicy food under 300", then "make it two", then "yes". Try "my usual" after completing an order. Try "mujhe spicy veg food chahiye" and "haan" for the limited Hinglish flow. The sidebar shows the current cart and delivery timeline. Preferences can be edited in the workspace.
 
 ## Verify
 
@@ -26,37 +26,49 @@ npm test
 npm run eval
 ~~~
 
-The evaluation runs all 40 supplied intents using fresh in-memory commerce instances and writes `eval-results.json`. The report records per-case outcomes, tool calls, latency and constraint violations. The planner makes no model calls, so estimated model cost is ₹0.
+The evaluation runs all 40 supplied intents using fresh in-memory commerce instances and writes `eval-results.json`. The report records per-case outcomes, tool calls, latency and constraint violations. The planner makes no model calls, so estimated model cost is INR 0.
 
-The latest run scored 34/40 structural successes with zero recorded constraint violations. One case has an expectation the evaluator does not measure and is counted as unverified. Five cases lack the requested matching preview for local paneer biryani, chicken biryani or dessert requests, including repeated cases. Timing varies by machine. The evaluator does not establish semantic quality or real-client compatibility. See each row’s `failures`, `violations` and `unverified` fields.
+The latest local deterministic run recorded 39/40 structural successes, one unverified case and zero recorded constraint violations. Timing varies by machine. These results cover the checks implemented in the runner and do not establish semantic quality or external MCP-client compatibility. See each row's `failures`, `violations` and `unverified` fields.
 
 ## Interfaces
 
-The browser uses `POST /api/chat` with a JSON `text` field. Responses are newline-delimited JSON events for tool calls and the final result. `GET /api/cart` and `GET /api/profile` return the current demo state. `GET /api/order-events?order_id=...` streams simulated status changes to the local timeline and chat.
+- `POST /api/eval/token`: creates a fresh evaluation user and returns a bearer token. Supply a JSON profile containing `diet`, `allergens`, `city` and `budget`.
+- `POST /mcp`: official Model Context Protocol SDK implementation using Streamable HTTP. Authenticate with `Authorization: Bearer <token>`.
+- The externally exposed MCP tools are exactly: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+- Internal web operations `update_cart` and `order_history` are not exposed as additional MCP tools.
 
-The MCP endpoint is `POST /mcp`. It implements JSON responses for initialization, tool discovery and tool calls, plus notification acknowledgement. Tool names are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`, `update_cart` and `order_history`. The last two support quantity edits and recent-order memory.
+### Obtain a local evaluation token
 
-Example local discovery request
+Start the application, then run these commands in PowerShell:
 
-~~~sh
-curl -X POST http://127.0.0.1:3000/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
-~~~
+    $profile = @{
+        diet = "veg"
+        allergens = @()
+        city = "Pune"
+        budget = 500
+    }
+
+    $result = Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/eval/token" -Method Post -ContentType "application/json" -Body ($profile | ConvertTo-Json)
+
+    $token = $result.token
+
+Use `$token` as the bearer token when connecting an MCP client to `/mcp`. Keep tokens private.
 
 ## Feature status
 
-| Area | Status |
+| Area | Current status |
 | --- | --- |
-| Catalogue, filters, ETA, cart, order simulator | Implemented locally |
-| Dietary and allergen checks | Implemented against dataset labels |
-| Checkout preview and budget prompts | Implemented locally |
-| Genie chat, tool trace, edits, timeline | Implemented locally |
-| Hinglish | Limited transliterated phrases and confirmations |
-| MCP | JSON-RPC HTTP implementation with automated HTTP checks |
-| Account registration, login, per-user bearer tokens, eval token endpoint | Missing |
-| Persistent database and deployment | Missing |
-| Real MCP client validation | Unverified |
+| M1 accounts and profiles | Registration, login, password verification and per-user authentication implemented; PostgreSQL-backed when `DATABASE_URL` is configured |
+| M2 commerce | Dataset-backed restaurant search, menus, dietary/allergen filtering, cart, preview and simulated order lifecycle |
+| M3 MCP | Official SDK Streamable HTTP endpoint; local bearer-authenticated SDK-client check passed; exactly eight required tools exposed |
+| M4 Genie | Deterministic conversational planner, clarification and checkout preview/confirmation |
+| M5 guardrails | Dietary/allergen filtering, budget confirmation and restaurant-data handling covered by local checks |
+| M6 evaluation | 40 cases: 39 successes, one unverified, zero recorded constraint violations |
+| Persistence | Neon migration and local database-backed authentication/commerce checks reported successful |
+| Vercel deployment | Not yet deployed or verified |
+| External desktop MCP clients | Not yet independently verified |
 
-This is a single shared, in-memory demonstration. Restarting clears its state. It is not ready for a public deployment or submission against the authenticated hidden-test contract. No live link or public repository has been created.
+The evaluation is a local deterministic test, not proof of semantic quality or hidden-test performance. The planner makes no model calls, so its estimated model cost is ₹0. Local database checks do not establish that the hosted deployment is correctly configured.
 
 ## AI usage log
 
@@ -66,6 +78,23 @@ OpenAI Codex assisted with implementation, tests, evaluation and documentation. 
 
 - A checkout preview contains a cart snapshot and expires after five minutes. Editing the cart invalidates the preview.
 - The planner asks for a dish or cuisine when the request is vague. It ranks qualifying dishes by rating, restaurant rating, ETA and price.
-- A repeated evaluation failure exposed a city availability limitation. A future improvement is to offer explicitly labelled local alternatives while retaining the requested constraints.
+- For unavailable dishes the planner can offer a related local alternative and wait for acceptance.
 - Delivery ETA uses great-circle distance and an assumed travel speed of 18 km/h. Actual road travel can differ.
 - See `WALKTHROUGH.md` for a rehearsal outline and current limitations.
+
+## Round 2 release checklist
+
+Before submission:
+- Deploy the application and verify the actual public URL in an incognito session.
+- Configure production and preview environment variables without exposing secrets.
+- Verify `/api/eval/token` and authenticated Streamable HTTP MCP against the deployed service.
+- Verify account isolation, checkout confirmation, persistence and order tracking on the hosted runtime.
+- Confirm the public repository and README contain no credentials or private connection strings.
+- Keep the live link available for the required period.
+
+Do not treat local build, database or MCP tests as proof of a successful hosted deployment.
+## Evaluation results
+
+The latest local deterministic evaluation recorded **39/40 structural successes**, **one unverified case**, and **zero recorded constraint violations**. The runner reports average tool calls, latency and estimated model cost in eval-results.json. It makes no model calls. These measurements do not establish hidden-test or external-client results.
+
+After `npm run build`, run `node scripts/check-hosting-layout.mjs` for a local smoke check of the hosting adapter, built assets and cities API. This does not validate a Vercel deployment. Commerce persistence configuration and its current limits are documented in `storage/README.md`.

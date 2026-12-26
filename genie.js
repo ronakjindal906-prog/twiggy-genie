@@ -104,12 +104,15 @@ export function respond(c,text,emit=()=>{}) {
     call('add_to_cart',{dish_id:replacement.id,quantity:item.quantity});
     return preview();
   }
-  const named=baseNames.find(n=>t.includes(n.toLowerCase()));
-  const keywords=['biryani','paneer','dosa','rice','noodles','curry','pav','dessert','chicken','prawn','egg'];
-  const keyword=named ? null : keywords.find(n=>t.includes(n));
-  const requestedProteins=['chicken','paneer','egg','prawn','mutton'].filter(n=>t.includes(n));
-  const cuisine=cuisineNames.find(n=>t.includes(n.toLowerCase()) || (n==='Desserts' && t.includes('dessert')));
+  // Restaurant names can contain dish words, such as Dosa House.
+  // Exclude the restaurant name when interpreting the requested food.
   const restaurant=restaurants.find(r=>t.includes(r.name.toLowerCase()));
+  const foodText=restaurant ? t.replace(restaurant.name.toLowerCase(),' ') : t;
+  const named=baseNames.find(n=>foodText.includes(n.toLowerCase()));
+  const keywords=['biryani','paneer','dosa','rice','noodles','curry','pav','dessert','chicken','prawn','egg'];
+  const keyword=named ? null : keywords.find(n=>foodText.includes(n));
+  const requestedProteins=['chicken','paneer','egg','prawn','mutton'].filter(n=>foodText.includes(n));
+  const cuisine=cuisineNames.find(n=>foodText.includes(n.toLowerCase()) || (n==='Desserts' && foodText.includes('dessert')));
   const diet=t.includes('jain')?'jain':/vegetarian|\bveg\b/.test(t)?'veg':undefined;
   const allergens=[];
   for (const [alias,canonical] of Object.entries(aliases)) {
@@ -127,6 +130,8 @@ export function respond(c,text,emit=()=>{}) {
   if (etaMatch) filters.max_eta=Number(etaMatch[1]);
   if (/spicy|spice/.test(t)) filters.min_spice=4;
   if (cuisine) filters.cuisine=cuisine;
+  if (restaurant && !named && !keyword && !cuisine && !diet && !filters.min_spice)
+    return finish('What would you like from '+restaurant.name+'? Please name a dish or cuisine.','ask');
   if (!named && !keyword && !cuisine && !restaurant && !diet && !filters.min_spice)
     return finish('What would you like to eat, or what cuisine do you prefer?','ask');
   if (restaurant) filters.name=restaurant.name;

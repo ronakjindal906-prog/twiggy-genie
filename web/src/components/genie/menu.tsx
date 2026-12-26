@@ -11,14 +11,16 @@ import { cn } from "@/lib/utils";
 import { QtyStepper, Spice, VegMark } from "./bits";
 
 function DishCard({ dish, g }: { dish: Dish; g: Genie }) {
+  const [imageFailed, setImageFailed] = useState(false);
   const qty = g.cart.find((l) => l.dishId === dish.id)?.qty ?? 0;
   const clash = conflictingAllergens(dish, g.prefs);
   return (
     <li className="group flex w-full shrink-0 snap-start flex-col overflow-hidden rounded-xl border bg-card shadow-soft sm:w-[256px]">
       <div className="relative aspect-[4/3] overflow-hidden border-b bg-muted">
         <img
-          src={dish.image}
-          alt={dish.illustrated ? `${dish.cuisine} cuisine illustration` : dish.representative ? "Representative food photograph" : `${dish.name} photo`}
+          src={imageFailed ? "/photos/meal.svg" : dish.image}
+          onError={() => setImageFailed(true)}
+          alt={imageFailed ? "Food image unavailable" : dish.illustrated ? `${dish.cuisine} cuisine illustration` : dish.representative ? "Representative food photograph" : `${dish.name} photo`}
           width={960}
           height={720}
           loading="lazy"
@@ -27,8 +29,9 @@ function DishCard({ dish, g }: { dish: Dish; g: Genie }) {
         <span className="absolute left-2.5 top-2.5 rounded-full bg-card/95 px-2 py-0.5 text-[11px] font-medium text-foreground">
           {dish.cuisine}
         </span>
-        {dish.illustrated && <span className="absolute bottom-2 right-2 rounded-full bg-card/95 px-2 py-0.5 text-[11px] text-foreground">Cuisine illustration</span>}
-        {dish.representative && <span className="absolute bottom-2 right-2 rounded-full bg-card/95 px-2 py-0.5 text-[11px] text-foreground">Representative photo</span>}
+        {imageFailed && <span className="absolute bottom-2 right-2 rounded-full bg-card/95 px-2 py-0.5 text-[11px] text-foreground">Image unavailable</span>}
+        {!imageFailed && dish.illustrated && <span className="absolute bottom-2 right-2 rounded-full bg-card/95 px-2 py-0.5 text-[11px] text-foreground">Cuisine illustration</span>}
+        {!imageFailed && dish.representative && <span className="absolute bottom-2 right-2 rounded-full bg-card/95 px-2 py-0.5 text-[11px] text-foreground">Representative photo</span>}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-3.5">
         <div className="flex items-start gap-2">

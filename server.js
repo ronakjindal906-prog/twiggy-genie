@@ -4,13 +4,36 @@ import { pathToFileURL } from 'node:url';
 import { Commerce, callTool, rpc } from './tools.js';
 import { restaurants, dishes, eta } from './commerce.js';
 import { respond } from './genie.js';
+import { createAuthStore } from './auth.js';
+import { handleMcp } from './mcp-server.js';
+import { CommerceStore, createCommercePool } from './storage/commerce-store.js';
 
-let demo = new Commerce({city:'Bengaluru',diet:'veg',allergens:['peanut'],budget:500});
+const databasePool = process.env.DATABASE_URL ? createCommercePool() : null;
+const commerceStore = databasePool ? new CommerceStore(databasePool) : null;
+const auth = createAuthStore(databasePool);
+const publicDemo = new Commerce({city:'Bengaluru',diet:'veg',allergens:['peanut'],budget:500});
+const workspaces = new Map();
+
+function workspaceFor(email) {
+  if (!workspaces.has(email)) {
+    workspaces.set(email, new Commerce({
+      city:'Bengaluru', diet:'veg', allergens:['peanut'], budget:500
+    }));
+  }
+  return workspaces.get(email);
+}
+
+function bearer(req) {
+  const value = req.headers.authorization ?? '';
+  const match = /^Bearer ([A-Za-z0-9_-]+)$/.exec(value);
+  return match?.[1] ?? null;
+}
 const send = (res,status,data) => {
   res.writeHead(status,{'content-type':'application/json; charset=utf-8'});
   res.end(JSON.stringify(data));
 };
 async function body(req) {
+  if (req.body !== undefined) return typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
   let raw='';
   for await (const chunk of req) { raw+=chunk; if (raw.length>100000) throw Error('Request too large'); }
   return raw ? JSON.parse(raw) : {};
@@ -79,6 +102,82 @@ export function createServer() {
         res.writeHead(200,{'content-type':mime[file.slice(file.lastIndexOf('.'))]+'; charset=utf-8'});
         return res.end(readFileSync(new URL(file,import.meta.url)));
       }
+      if (path==='/api/eval/token' && req.method==='POST') {
+        const p = await body(req);
+        const cities = [...new Set(restaurants.map(r => r.city))];
+        if (!p || !cities.includes(p.city)
+          || !['veg','jain','eggetarian','nonveg'].includes(p.diet)
+          || !Array.isArray(p.allergens)
+          || p.allergens.length > 30
+          || !p.allergens.every(a => typeof a === 'string' && a.length > 0 && a.length <= 60)
+          || !Number.isFinite(p.budget) || p.budget <= 0 || p.budget > 100000) {
+          return send(res,400,{error:'Invalid profile'});
+        }
+        const session = await auth.createTestUser();
+        const demo = new Commerce({
+          city:p.city, diet:p.diet, allergens:p.allergens, budget:p.budget
+        });
+        workspaces.set(session.email,demo);
+        if (commerceStore) await commerceStore.save(session.email,demo);
+        return send(res,201,{token:session.token});
+      }
+
+      if (path==='/api/auth/register' && req.method==='POST') {
+        const credentials = await body(req);
+        const session = await auth.register(credentials.email, credentials.password);
+        workspaceFor(session.email);
+        return send(res,201,session);
+      }
+      if (path==='/api/auth/login' && req.method==='POST') {
+        const credentials = await body(req);
+        const session = await auth.login(credentials.email, credentials.password);
+        workspaceFor(session.email);
+        return send(res,200,session);
+      }
+      if (path==='/api/auth/logout' && req.method==='POST') {
+        const token = bearer(req);
+        if (!token || !await auth.authenticate(token))
+          return send(res,401,{error:'Authentication required'});
+        await auth.logout(token);
+        return send(res,200,{ok:true});
+      }
+
+      const protectedRoute =
+        (path==='/api/profile' && ['GET','POST'].includes(req.method)) ||
+        (path==='/api/catalog' && req.method==='GET') ||
+        (path==='/api/cart' && req.method==='GET') ||
+        (path==='/api/order-events' && req.method==='GET') ||
+        (path.startsWith('/api/tools/') && req.method==='POST') ||
+        (path==='/mcp' && ['GET','POST','DELETE'].includes(req.method)) ||
+        (path==='/api/chat' && req.method==='POST');
+
+      const session = protectedRoute ? await auth.authenticate(bearer(req)) : null;
+      if (protectedRoute && !session)
+        return send(res,401,{error:'Authentication required'});
+
+      let demo = session ? workspaceFor(session.email) : publicDemo;
+      let storageVersion = null;
+      if (commerceStore && session) {
+        let stored = await commerceStore.load(session.email);
+        if (!stored) {
+          try {
+            storageVersion = await commerceStore.save(session.email, demo);
+          } catch (error) {
+            stored = await commerceStore.load(session.email);
+            if (!stored) throw error;
+          }
+        }
+        if (stored) {
+          demo = stored.commerce;
+          storageVersion = stored.version;
+        }
+      }
+      const persistCommerce = async () => {
+        if (commerceStore && session)
+          storageVersion = await commerceStore.save(session.email, demo, storageVersion);
+      };
+      const changingTool = name => ['add_to_cart','update_cart','preview_order','place_order','cancel_order'].includes(name);
+
       if (path==='/api/profile' && req.method==='GET') return send(res,200,demo.profile);
       if (path==='/api/profile' && req.method==='POST') {
         const p=await body(req);
@@ -96,7 +195,11 @@ export function createServer() {
             if (!d || !demo.eligible(d)) demo.set(id,0);
           }
           demo.previews.clear();demo.pending=null;
-        } else demo=new Commerce({city:p.city,diet:p.diet,allergens:p.allergens,budget:p.budget,...(address?{address}: {})});
+        } else {
+          demo=new Commerce({city:p.city,diet:p.diet,allergens:p.allergens,budget:p.budget,...(address?{address}: {})});
+          workspaces.set(session.email,demo);
+        }
+        await persistCommerce();
         return send(res,200,demo.profile);
       }
       if (path==='/api/cities' && req.method==='GET') return send(res,200,[...new Set(restaurants.map(r=>r.city))]);
@@ -149,19 +252,23 @@ export function createServer() {
         }
         return send(res,200,cards);
       }
-      if (path.startsWith('/api/tools/') && req.method==='POST')
-        return send(res,200,callTool(demo,path.slice('/api/tools/'.length),await body(req)));
-      if (path==='/mcp' && req.method==='POST') {
-        const result=rpc(demo,await body(req));
-        if (!result) {res.writeHead(202);return res.end();}
+      if (path.startsWith('/api/tools/') && req.method==='POST') {
+        const name = path.slice('/api/tools/'.length);
+        const result = callTool(demo,name,await body(req));
+        if (changingTool(name)) await persistCommerce();
         return send(res,200,result);
+      }
+      if (path==='/mcp' && ['GET','POST','DELETE'].includes(req.method)) {
+        return await handleMcp(req,res,demo,async name => {
+          if (changingTool(name)) await persistCommerce();
+        });
       }
       if (path==='/api/chat' && req.method==='POST') {
         const {text}=await body(req);
         if (typeof text!=='string' || text.length>2000) return send(res,400,{error:'Invalid message'});
         res.writeHead(200,{'content-type':'application/x-ndjson; charset=utf-8','cache-control':'no-cache'});
         const emit=e=>res.write(JSON.stringify(e)+'\n');
-        try { const result=respond(demo,text,emit); emit({type:'result',...result,cart:demo.view()}); }
+        try { const result=respond(demo,text,emit); await persistCommerce(); emit({type:'result',...result,cart:demo.view()}); }
         catch(e) {emit({type:'error',message:e.message});}
         return res.end();
       }
