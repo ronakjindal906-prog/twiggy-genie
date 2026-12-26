@@ -71,3 +71,30 @@ test('a cheaper follow-up preserves the restaurant and quantity',()=>{
   assert.equal(result.preview.items[0].restaurant_id,pair[1].restaurant_id);
   assert.ok(result.preview.total<pair[1].price*2);
 });
+
+test('ambiguous quantity edits retain the requested change until a dish is named',()=>{
+  const c=new Commerce({budget:5000});
+  const r=restaurants.find(r=>r.city===c.profile.city && r.is_open && c.menu(r.id).length>=2);
+  const menu=c.menu(r.id);
+  const first=menu[0], second=menu.find(d=>d.name.split(' ')[0]!==first.name.split(' ')[0]);
+  assert.ok(second);c.add(first.id);c.add(second.id);
+  assert.equal(respond(c,'review cart').kind,'preview');
+  assert.equal(respond(c,'make it two').kind,'ask');
+  const result=respond(c,first.name);
+  assert.equal(result.kind,'preview');
+  assert.equal(result.preview.items.find(d=>d.id===first.id).quantity,2);
+  assert.equal(result.preview.items.find(d=>d.id===second.id).quantity,1);
+});
+
+test('less-spicy swaps relax the original minimum spice requirement',()=>{
+  const c=new Commerce({budget:5000});
+  let pair;
+  for (const r of restaurants.filter(r=>r.city===c.profile.city && r.is_open)) {
+    const menu=c.menu(r.id), hot=menu.find(d=>d.spice_level>=4), mild=menu.find(d=>d.spice_level<4);
+    if (hot && mild) {pair=[hot,mild];break;}
+  }
+  assert.ok(pair);c.add(pair[0].id);c.preferences={min_spice:4,allergens:[]};
+  const result=respond(c,'swap for something less spicy');
+  assert.equal(result.kind,'preview');
+  assert.ok(result.preview.items[0].spice_level<pair[0].spice_level);
+});

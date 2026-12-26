@@ -51,20 +51,22 @@ function Tracker({ g }: { g: Genie }) {
   const o = g.order;
   if (!o) return null;
   const done = o.step === ORDER_STEPS.length - 1;
+  const cancelled = o.step === -1;
   return (
     <section aria-labelledby="track-title" className="rounded-2xl border bg-card p-4 shadow-soft">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="track-title" className="font-display text-lg leading-tight">
-            {done ? "Delivered. Enjoy!" : `Arriving in about ${Math.max(2, Math.round(o.eta * (1 - o.step / 4)))} min`}
+            {cancelled ? "Order cancelled" : done ? "Delivered. Enjoy!" : `Arriving in about ${Math.max(2, Math.round(o.eta * (1 - o.step / 4)))} min`}
           </h2>
           <p className="text-xs text-muted-foreground">
             Order {o.id} · {rupees(o.total)} · {o.lines.map((l) => `${l.qty} × ${l.dish.name}`).join(", ")}
           </p>
+          {!done && !cancelled && <p className="mt-1 text-xs text-muted-foreground" role="status">{g.trackingConnected ? "Live updates connected" : "Reconnecting to live updates…"}</p>}
         </div>
         <Bike className="size-5 shrink-0 text-primary" aria-hidden />
       </div>
-      <ol className="mt-4">
+      {!cancelled && <ol className="mt-4">
         {ORDER_STEPS.map((s, i) => (
           <li key={s} aria-current={i === o.step ? "step" : undefined} className="relative flex gap-3 pb-4 last:pb-0">
             {i < ORDER_STEPS.length - 1 && (
@@ -86,9 +88,9 @@ function Tracker({ g }: { g: Genie }) {
             </span>
           </li>
         ))}
-      </ol>
+      </ol>}
       <div className="mt-4 flex gap-2">
-        {done ? (
+        {done || cancelled ? (
           <Button variant="outline" size="sm" onClick={g.dismissOrder}>
             Close tracker
           </Button>

@@ -32,7 +32,7 @@ The latest run scored 35/40 structural successes with zero recorded constraint v
 
 ## Interfaces
 
-The browser uses `POST /api/chat` with a JSON `text` field. Responses are newline-delimited JSON events for tool calls and the final result. `GET /api/cart` and `GET /api/profile` return the current demo state.
+The browser uses `POST /api/chat` with a JSON `text` field. Responses are newline-delimited JSON events for tool calls and the final result. `GET /api/cart` and `GET /api/profile` return the current demo state. `GET /api/order-events?order_id=...` streams simulated status changes to the local timeline and chat.
 
 The MCP endpoint is `POST /mcp`. It implements JSON responses for initialization, tool discovery and tool calls, plus notification acknowledgement. Tool names are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`, `update_cart` and `order_history`. The last two support quantity edits and recent-order memory.
 

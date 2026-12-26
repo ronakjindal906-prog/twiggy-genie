@@ -25,5 +25,13 @@ test('HTTP app, MCP discovery and streamed chat',async()=>{
     assert.ok(events.some(x=>x.type==='tool'));
     assert.equal(events.at(-1).kind,'preview');
     assert.ok(events.at(-1).cart.total<=300);
+    const preview=await (await post('/api/tools/preview_order',{})).json();
+    const order=await (await post('/api/tools/place_order',{confirmation_id:preview.confirmation_id,budget_confirmed:true})).json();
+    const controller=new AbortController();
+    const stream=await fetch(base+'/api/order-events?order_id='+order.order_id,{signal:controller.signal});
+    assert.match(stream.headers.get('content-type'),/text\/event-stream/);
+    const chunk=await stream.body.getReader().read();
+    assert.match(new TextDecoder().decode(chunk.value),/"status":"PLACED"/);
+    controller.abort();
   } finally {await new Promise(resolve=>server.close(resolve));}
 });

@@ -110,6 +110,25 @@ export function createServer() {
         }));
       }
       if (path==='/api/cart' && req.method==='GET') return send(res,200,demo.view());
+      if (path==='/api/order-events' && req.method==='GET') {
+        const id=new URL(req.url,'http://localhost').searchParams.get('order_id');
+        const workspace=demo;
+        const initial=workspace.track(id);
+        res.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-cache, no-transform','connection':'keep-alive'});
+        let last='';
+        const publish=order=>{
+          if (order.status===last) return;
+          last=order.status;
+          res.write('event: order-status\ndata: '+JSON.stringify({order_id:order.order_id,status:order.status})+'\n\n');
+          if (['DELIVERED','CANCELLED'].includes(last)) res.end();
+        };
+        const timer=setInterval(()=>{
+          try { publish(workspace.track(id)); } catch { res.end(); }
+        },1000);
+        res.on('close',()=>clearInterval(timer));
+        publish(initial);
+        return;
+      }
       if (path==='/api/discover' && req.method==='GET') {
         const cuisine=new URL(req.url,'http://localhost').searchParams.get('cuisine') || undefined;
         const restaurants=callTool(demo,'search_restaurants',{max_price:demo.profile.budget,...(cuisine?{cuisine}:{})});

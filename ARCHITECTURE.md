@@ -30,7 +30,7 @@ Restaurant records contain city, coordinates, cuisine, rating and open status. E
 
 ## Lifecycle
 
-The simulator advances from PLACED to ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED at twelve-second intervals. Cancellation is available during the first two stages. Status is calculated when requested and the browser polls every three seconds.
+The simulator advances from PLACED to ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED at twelve-second intervals. Cancellation is available during the first two stages. The local `/api/order-events` stream publishes status changes to the timeline and chat. The browser reconnects after interruption and offers a manual refresh.
 
 ## Trade-offs
 

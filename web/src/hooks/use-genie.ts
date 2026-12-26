@@ -38,6 +38,8 @@ export function useGenie() {
   const [approvalRequired, setApprovalRequired] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
+  const [trackingConnected, setTrackingConnected] = useState(false);
+  const lastTracking = useRef<{id: string; step: number} | null>(null);
   const [error, setError] = useState("");
   const nextId = useRef(2);
   const busy = useRef(false);
@@ -131,30 +133,60 @@ export function useGenie() {
       const r = await chat(approvalRequired ? "confirm higher total" : "yes");
       if (!r.order) throw Error("Checkout did not return an order");
       setOrder({ id: r.order.order_id, lines: totals.lines, total: totals.total, eta: totals.eta, step: 0 });
+      lastTracking.current = { id: r.order.order_id, step: 0 };
       setCheckoutOpen(false); push("genie", r.message, { tools: r.tools }); setSuggestions(["spicy food under 300"]);
     } catch (e) { push("genie", (e as Error).message, { error: true }); setCheckoutOpen(false); }
     finally { busy.current = false; setPlacing(false); }
   }
+  function applyStatus(id: string, status: string) {
+    if (status === "CANCELLED") {
+      if (lastTracking.current?.id === id && lastTracking.current.step !== -1) {
+        lastTracking.current = { id, step: -1 };
+        push("genie", "Order update · Cancelled.");
+      }
+      setOrder(prev => prev?.id === id ? { ...prev, step: -1 } : prev);
+      return;
+    }
+    const step = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"].indexOf(status);
+    if (step < 0) return;
+    const previous = lastTracking.current;
+    if (previous?.id === id && step > previous.step) {
+      lastTracking.current = { id, step };
+      push("genie", `Order update · ${ORDER_STEPS[step]}.`);
+    }
+    setOrder(prev => prev?.id === id ? { ...prev, step } : prev);
+  }
   async function refreshOrder() {
-    if (!order) return;
+    const id = order?.id;
+    if (!id) return;
     try {
-      const o = await json("/api/tools/track_order", { order_id: order.id });
-      const step = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"].indexOf(o.status);
-      if (step >= 0) setOrder(prev => prev ? { ...prev, step } : null);
+      const o = await json("/api/tools/track_order", { order_id: id });
+      applyStatus(id, o.status);
     } catch {}
   }
   useEffect(() => {
     if (!order || order.step === 4) return;
-    const timer = setInterval(() => { void refreshOrder(); }, 3000);
-    return () => clearInterval(timer);
-  }, [order?.id, order?.step]);
+    const id = order.id;
+    const stream = new EventSource(`/api/order-events?order_id=${encodeURIComponent(id)}`);
+    stream.onopen = () => setTrackingConnected(true);
+    stream.addEventListener("order-status", (event: MessageEvent) => {
+      const data = JSON.parse(event.data);
+      if (data.order_id !== id) return;
+      applyStatus(id, data.status);
+      if (data.status === "DELIVERED" || data.status === "CANCELLED") {
+        stream.close(); setTrackingConnected(false);
+      }
+    });
+    stream.onerror = () => setTrackingConnected(false);
+    return () => { stream.close(); setTrackingConnected(false); };
+  }, [order?.id]);
   async function edit(name: string, args: unknown) {
     try { const view = await json("/api/tools/" + name, args); setCart(cartLines(view)); setCheckoutOpen(false); }
     catch (e) { push("genie", (e as Error).message, { error: true }); }
   }
   return {
     ready, error, prefs, city, cart, totals, messages, suggestions, thinking, activeTools, failNext, menuLoading,
-    checkoutOpen, approvalRequired, placing, order, send, setFailNext, openCheckout, confirmOrder,
+    checkoutOpen, approvalRequired, placing, order, trackingConnected, send, setFailNext, openCheckout, confirmOrder,
     cancelCheckout: () => { setCheckoutOpen(false); push("genie", "Checkout cancelled. Your cart is unchanged."); },
     retry: () => { if (lastText.current) void send(lastText.current); },
     newChat: () => { setMessages([]); setSuggestions(["spicy food under 300", "find a Jain lunch"]); },

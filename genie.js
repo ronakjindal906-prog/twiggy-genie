@@ -22,6 +22,18 @@ export function respond(c,text,emit=()=>{}) {
   const finish=(message,kind='message',extra={})=>({message:c.hinglish ? translations[message] ?? message : message,kind,trace,...extra});
   const t=text.toLowerCase().trim().replace(/\bhaan\b/g,'yes').replace(/\bteekha\b/g,'spicy')
     .replace(/\bkam spicy\b/g,'less spicy').replace(/\bdo kar do\b/g,'make it two');
+  if (c.clarification?.type==='quantity') {
+    if (/^(no|cancel|never mind)[.! ]*$/.test(t)) {
+      c.clarification=null;return finish('Quantity change cancelled. Your cart is unchanged.');
+    }
+    const cart=call('view_cart');
+    const matches=cart.items.filter(d=>d.name.toLowerCase().split(/\W+/).some(w=>w.length>3 && t.includes(w)));
+    if (matches.length!==1) return finish('Which cart item should I change? Please name one dish.','ask');
+    const quantity=c.clarification.quantity;
+    c.clarification=null;
+    call('update_cart',{dish_id:matches[0].id,quantity});
+    return preview();
+  }
   const higherConfirmed=/^(confirm higher total|yes confirm higher total)[.! ]*$/.test(t);
   if (higherConfirmed || /^(yes|confirm|place (the |my )?order|go ahead)[.! ]*$/.test(t)) {
     if (!c.pending) return finish('There is no current preview. Tell me what you would like to order.','ask');
@@ -56,15 +68,21 @@ export function respond(c,text,emit=()=>{}) {
   const quantity=quantityMatch ? Number(quantityMatch[1]) || wordNumbers[quantityMatch[1]] : 1;
   if (/^(make it|change (it|quantity) to)\b/.test(t) && !/\b(less spicy|cheaper)\b/.test(t)) {
     const cart=call('view_cart');
+    if (cart.items.length>1 && quantityMatch) {
+      c.pending=null;c.clarification={type:'quantity',quantity};
+      return finish('Which cart item should I make '+quantity+'? Please name one dish.','ask');
+    }
     if (cart.items.length!==1 || !quantityMatch) return finish('Which item and quantity should I change?','ask');
     call('update_cart',{dish_id:cart.items[0].id,quantity});
     return preview();
   }
   if (/^(swap\b|make (it|this) (less spicy|cheaper)|something (less spicy|cheaper))/.test(t)) {
     const cart=call('view_cart');
-    const item=cart.items.find(d=>t.includes(d.name.toLowerCase().split(' ')[0])) ?? (cart.items.length===1 ? cart.items[0] : null);
-    if (!item) return finish('Which cart item should I swap?','ask');
-    const menu=call('get_menu',{restaurant_id:item.restaurant_id,...(c.preferences ?? {})});
+    const matches=cart.items.filter(d=>d.name.toLowerCase().split(/\W+/).some(w=>w.length>3 && t.includes(w)));
+    const item=matches.length===1 ? matches[0] : cart.items.length===1 ? cart.items[0] : null;
+    if (!item) {c.pending=null;return finish('Which cart item should I swap?','ask');}
+    const {min_spice:unusedSpice,...swapPreferences}=c.preferences ?? {};
+    const menu=call('get_menu',{restaurant_id:item.restaurant_id,...swapPreferences});
     const replacement=menu.filter(d=>d.id!==item.id && (/less spicy/.test(t) ? d.spice_level<item.spice_level : true)
       && (/cheaper/.test(t) ? d.price<item.price : true)
       && cart.total-item.price*item.quantity+d.price*item.quantity <= (c.preferences?.max_price ?? c.profile.budget))
