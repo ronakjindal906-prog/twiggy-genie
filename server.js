@@ -22,6 +22,11 @@ const builtFiles=new Map();
 if (existsSync(new URL('index.html',dist))) {
   builtFiles.set('/',new URL('index.html',dist));
   for (const name of readdirSync(new URL('assets/',dist))) builtFiles.set('/assets/'+name,new URL('assets/'+name,dist));
+  if (existsSync(new URL('photos/',dist))) {
+    for (const name of readdirSync(new URL('photos/',dist))) {
+      if (name.startsWith('illustration-') && name.endsWith('.svg')) builtFiles.set('/photos/'+name,new URL('photos/'+name,dist));
+    }
+  }
   if (existsSync(new URL('favicon.svg',dist))) builtFiles.set('/favicon.svg',new URL('favicon.svg',dist));
 }
 const photoNames=['idli-sambar','masala-dosa','dal-makhani','misal-pav','paneer-butter-masala','pav-bhaji'];

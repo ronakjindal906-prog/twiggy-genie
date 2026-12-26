@@ -20,7 +20,8 @@ flowchart LR
 - `tools.js` defines input and output schemas and maps tool calls to commerce operations.
 - `genie.js` parses supported phrases, chooses candidates and manages conversational checkout.
 - `server.js` serves the browser and HTTP endpoints.
-- `app.js` renders chat events, the cart and the delivery timeline.
+- `web/src` contains the React interface, API adapter, chat, cart and delivery timeline.
+- `scripts/generate-illustrations.mjs` generates the local cuisine illustrations used when a matching photo is unavailable.
 - `eval.js` runs the supplied examples and writes the measured report.
 
 ## Data model

@@ -31,6 +31,7 @@ export function useGenie() {
   const [messages, setMessages] = useState<ChatMessage[]>([{ id: 1, role: "genie", text: "Tell me what you’re craving. I’ll find a match and show you the bill before you order.", tools: [], dishIds: [], error: false }]);
   const [suggestions, setSuggestions] = useState(["spicy food under 300", "find a Jain lunch", "make it two"]);
   const [thinking, setThinking] = useState(false);
+  const [activeTools, setActiveTools] = useState<string[]>([]);
   const [failNext, setFailNext] = useState(false);
   const [menuLoading, setMenuLoading] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -68,7 +69,25 @@ export function useGenie() {
   async function chat(text: string) {
     const response = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
     if (!response.ok) throw Error("Genie could not reach the kitchen");
-    const events = (await response.text()).trim().split("\n").filter(Boolean).map(s => JSON.parse(s));
+    if (!response.body) throw Error("Genie returned an empty response");
+    const reader = response.body.getReader(), decoder = new TextDecoder();
+    const events: any[] = [];
+    let buffer = "";
+    setActiveTools([]);
+    const consume = (line: string) => {
+      if (!line.trim()) return;
+      const event = JSON.parse(line); events.push(event);
+      if (event.type === "tool") setActiveTools(prev => [...prev, event.name]);
+    };
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const lines = buffer.split("\n"); buffer = lines.pop() ?? "";
+        lines.forEach(consume);
+        if (done) { consume(buffer); break; }
+      }
+    } finally { reader.releaseLock(); setActiveTools([]); }
     const failure = events.find(e => e.type === "error");
     if (failure) throw Error(failure.message);
     const result = events.find(e => e.type === "result");
@@ -134,7 +153,7 @@ export function useGenie() {
     catch (e) { push("genie", (e as Error).message, { error: true }); }
   }
   return {
-    ready, error, prefs, city, cart, totals, messages, suggestions, thinking, failNext, menuLoading,
+    ready, error, prefs, city, cart, totals, messages, suggestions, thinking, activeTools, failNext, menuLoading,
     checkoutOpen, approvalRequired, placing, order, send, setFailNext, openCheckout, confirmOrder,
     cancelCheckout: () => { setCheckoutOpen(false); push("genie", "Checkout cancelled. Your cart is unchanged."); },
     retry: () => { if (lastText.current) void send(lastText.current); },

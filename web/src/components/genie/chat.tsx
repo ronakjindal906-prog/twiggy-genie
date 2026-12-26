@@ -163,7 +163,7 @@ export function Chat({ g }: { g: Genie }) {
                       <span key={i} className="size-1.5 rounded-full bg-primary animate-genie-dot" style={{ animationDelay: `${i * 0.15}s` }} />
                     ))}
                   </span>
-                  Calling tools…
+                  {g.activeTools.length ? `Running ${g.activeTools.at(-1)}…` : "Calling tools…"}
                 </span>
               </li>
             )}

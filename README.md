@@ -2,7 +2,7 @@
 
 A local food-ordering workspace built from the supplied Twiggy dataset. Genie turns a request into a ranked meal, shows its tool activity, and waits for checkout confirmation. The same commerce functions are available through an HTTP JSON-RPC MCP endpoint.
 
-The interface uses React and the exported components and styles from the [Lovable design](https://lovable.dev/projects/b0af5be1-d7df-44d3-ba0b-1dc262df4bde), adapted to the existing commerce API. Photos are illustrative and served locally. Dishes without a matching photo use a vector illustration. The hero uses available local food photos.
+The interface uses React and the exported components and styles from the [Lovable design](https://lovable.dev/projects/b0af5be1-d7df-44d3-ba0b-1dc262df4bde), adapted to the existing commerce API. Six matching food photos are served locally. Other dishes show a labelled cuisine illustration, not a photograph of that dish. Regenerate the original vector artwork with `node scripts/generate-illustrations.mjs`.
 
 ## Run locally
 
@@ -28,7 +28,7 @@ npm run eval
 
 The evaluation runs all 40 supplied intents using fresh in-memory commerce instances and writes `eval-results.json`. The report records per-case outcomes, tool calls, latency and constraint violations. The planner makes no model calls, so estimated model cost is ₹0.
 
-The initial run scored 35/40 structural successes with zero recorded constraint violations. Timing varies by machine. Five repeated cases failed because the requested paneer biryani was unavailable in the profile city, preventing the expected high-total preview. The evaluator does not establish semantic quality or real-client compatibility. Some refusal cases can pass through a safe alternative or clarification.
+The latest run scored 35/40 structural successes with zero recorded constraint violations. Timing varies by machine. The five failures concern unavailable local paneer biryani, chicken biryani or dessert requests, including repeated cases. The evaluator does not establish semantic quality or real-client compatibility. Some refusal cases can pass through a safe alternative or clarification.
 
 ## Interfaces
 

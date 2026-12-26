@@ -7,7 +7,7 @@ export const SPICE_LABEL: Record<SpiceLevel, string> = { 0: "Not spicy", 1: "Mil
 export interface Dish {
   id: string; name: string; restaurant: string; cuisine: Cuisine; price: number;
   rating: number; ratingCount: string; eta: number; veg: boolean; jain: boolean; spice: SpiceLevel;
-  allergens: Allergen[]; image: string; blurb: string;
+  allergens: Allergen[]; image: string; illustrated: boolean; blurb: string;
 }
 export const DISHES: Dish[] = [];
 export function replaceDishes(rows: any[]) {
@@ -17,7 +17,8 @@ export function replaceDishes(rows: any[]) {
     price: d.price, rating: d.rating, ratingCount: "", eta: d.eta_minutes,
     veg: d.veg_type === "veg", jain: d.veg_type === "veg" && d.jain_friendly, spice: Math.min(3, Math.max(0, d.spice_level - 1)) as SpiceLevel,
     allergens: d.allergens.map((a: string) => labels[a]).filter(Boolean),
-    image: d.photo ?? "/photos/meal.svg",
+    image: d.photo ?? `/photos/illustration-${d.cuisine.toLowerCase().replaceAll(" ", "-")}.svg`,
+    illustrated: !d.photo,
     blurb: `${d.cuisine} · ${d.restaurant}`,
   })));
 }

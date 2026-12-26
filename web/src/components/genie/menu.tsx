@@ -18,7 +18,7 @@ function DishCard({ dish, g }: { dish: Dish; g: Genie }) {
       <div className="relative aspect-[4/3] overflow-hidden border-b bg-muted">
         <img
           src={dish.image}
-          alt={dish.name}
+          alt={dish.illustrated ? `${dish.cuisine} cuisine illustration` : `${dish.name} photo`}
           width={960}
           height={720}
           loading="lazy"
@@ -27,6 +27,7 @@ function DishCard({ dish, g }: { dish: Dish; g: Genie }) {
         <span className="absolute left-2.5 top-2.5 rounded-full bg-card/95 px-2 py-0.5 text-[11px] font-medium text-foreground">
           {dish.cuisine}
         </span>
+        {dish.illustrated && <span className="absolute bottom-2 right-2 rounded-full bg-card/95 px-2 py-0.5 text-[11px] text-foreground">Cuisine illustration</span>}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-3.5">
         <div className="flex items-start gap-2">
@@ -92,7 +93,7 @@ export function Menu({ g }: { g: Genie }) {
   const ranked = [...filtered].sort((a,b) => b.rating - a.rating || a.eta - b.eta);
   const first: Dish[] = [], rest: Dish[] = [];
   for (const d of ranked) {
-    if (d.image !== "/photos/meal.svg" && !seen.has(d.image)) { seen.add(d.image); first.push(d); }
+    if (!d.illustrated && !seen.has(d.image)) { seen.add(d.image); first.push(d); }
     else rest.push(d);
   }
   const dishes = [...first, ...rest];
