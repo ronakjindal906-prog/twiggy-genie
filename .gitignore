@@ -4,3 +4,4 @@ web/dist/
 *.log
 .vercel
 .env*
+!.env.example

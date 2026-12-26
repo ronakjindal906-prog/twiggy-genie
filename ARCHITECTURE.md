@@ -10,6 +10,7 @@ flowchart LR
   Tools --> Commerce[Commerce instance]
   Commerce --> Data[Restaurant and dish JSON]
   Commerce --> State[Cart, previews and orders]
+  State --> Store[PostgreSQL when configured]
   UI --> Status[Order status endpoint]
   Status --> Tools
 ~~~
@@ -18,6 +19,9 @@ flowchart LR
 
 - `commerce.js` owns catalogue queries, delivery estimates, cart changes, checkout snapshots and simulated order status.
 - `tools.js` defines input and output schemas and maps tool calls to commerce operations.
+- `mcp-server.js` registers the eight external tools with the MCP SDK.
+- `storage/commerce-store.js` provides PostgreSQL persistence for commerce snapshots when configured.
+- `api/[...path].js` adapts the HTTP application for Vercel functions.
 - `genie.js` parses supported phrases, chooses candidates and manages conversational checkout.
 - `server.js` serves the browser and HTTP endpoints.
 - `web/src` contains the React interface, API adapter, chat, cart and delivery timeline.
@@ -34,4 +38,4 @@ The simulator advances from PLACED to ACCEPTED, PREPARING, OUT_FOR_DELIVERY and 
 
 ## Trade-offs
 
-The deterministic planner is inexpensive and reproducible. Its phrase matching has limited language coverage and can ask for clarification even when a human could infer intent. The dataset has static open flags and allergen labels, which cannot establish real-world food safety. The current implementation has local account and per-user workspace state in memory. State is lost on restart. Durable storage and deployment remain incomplete.
+The deterministic planner is inexpensive and reproducible. Its phrase matching has limited language coverage and can ask for clarification even when a human could infer intent. The dataset has static open flags and allergen labels, which cannot establish real-world food safety. With `DATABASE_URL` configured, the application uses PostgreSQL-backed storage. Without it, the in-memory fallback loses state on restart. Hosted behavior remains unverified.

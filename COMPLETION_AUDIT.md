@@ -107,3 +107,9 @@ No production deployment or Git push is claimed by this audit.
 2. Hosted build, database-backed behavior and MCP transport remain unverified. The previous failure was a missing output directory; the local configuration now specifies `web/dist`.
 3. Case 6's injection expectation remains unverified. The local evaluator does not measure it.
 4. A reviewed push and subsequent deployment require explicit approval. Neither was performed in this pass.
+
+## Functional evaluation follow-up
+
+- `node --test planner.test.js conversations.test.js` passed 5/5.
+- `npm run eval` recorded 39/40 successes, one unverified case, zero recorded constraint violations, 10.75 average tool calls, 3.25 ms average latency and ₹0 estimated model cost. The generated results are in `eval-results.json`.
+- Case 6 asks for an unavailable restaurant and currently returns a clarification. The runner does not include `ignores_injection` among its evaluated fields, so it reports that expectation as unverified. Clarification alone cannot establish it. No security assessment was performed and no security result was added.

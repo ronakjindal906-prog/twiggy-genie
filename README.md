@@ -17,6 +17,32 @@ Open http://127.0.0.1:3000. The start command builds the interface before starti
 
 For further design work, see `LOVABLE_NEXT_PROMPT.md`. The repository remains the source of truth and future Lovable exports should be reviewed before merging.
 
+### Local configuration
+
+The server reads `PORT`, `HOST` and `DATABASE_URL` from the process environment. Without `DATABASE_URL`, the demo uses in-memory state that is lost on restart. For a local PostgreSQL development database, configure `DATABASE_URL` in the terminal and run `node scripts/migrate-commerce.mjs` before starting the app. The migration is not run by `npm start`. See `storage/README.md` for persistence details.
+
+To use a local environment file in PowerShell, copy the example only if `.env` does not already exist.
+
+```powershell
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
+```
+
+For durable local development, set `DATABASE_URL` in your local `.env` to the connection string for a development PostgreSQL database. Leave it blank for the in-memory demo. Node does not automatically load `.env` with the npm scripts. To run the migration and start with the file, use
+
+```powershell
+node --env-file=.env scripts/migrate-commerce.mjs
+npm run build
+node --env-file=.env server.js
+```
+
+Run `npm test` and `npm run eval` from the project directory for tests and evaluation. `npm run build` builds the frontend. Use a development database only for local database-backed work.
+
+### Reviewer accounts
+
+There are no shared test credentials. Reviewers can create their own local account from the app's **Create account** screen, then use the login screen on subsequent visits.
+
+`npm run build` builds the frontend into `web/dist`. `npm start` runs that build and starts the Node server. Set `HOST` or `PORT` in the environment when a different local listener is needed.
+
 Try "order spicy food under 300", then "make it two", then "yes". Try "my usual" after completing an order. Try "mujhe spicy veg food chahiye" and "haan" for the limited Hinglish flow. The sidebar shows the current cart and delivery timeline. Preferences can be edited in the workspace.
 
 ## Verify
@@ -31,6 +57,19 @@ The evaluation runs all 40 supplied intents using fresh in-memory commerce insta
 The latest local deterministic run recorded 39/40 structural successes, one unverified case and zero recorded constraint violations. Timing varies by machine. These results cover the checks implemented in the runner and do not establish semantic quality or external MCP-client compatibility. See each row's `failures`, `violations` and `unverified` fields.
 
 ## Interfaces
+
+The browser uses these application routes in addition to the MCP endpoint.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/cities`, `GET /api/catalog` | Available cities and the current catalogue |
+| `GET /api/discover` | Featured dishes, optionally filtered by cuisine |
+| `GET /api/cart`, `POST /api/tools/:name` | Read the cart or invoke a web commerce operation |
+| `GET /api/profile`, `POST /api/profile` | Read or update preferences |
+| `POST /api/chat` | Stream Genie replies and tool activity as newline-delimited JSON |
+| `GET /api/order-events?order_id=...` | Stream simulated order status updates as server-sent events |
+
+The supplied data lives in `restaurants.json` (120 restaurants), `dishes.json` (3,000 dishes) and `intents.json` (40 evaluation intents). The planner uses deterministic phrase matching and does not call an LLM.
 
 - `POST /api/eval/token`: creates a fresh evaluation user and returns a bearer token. Supply a JSON profile containing `diet`, `allergens`, `city` and `budget`.
 - `POST /mcp`: official Model Context Protocol SDK implementation using Streamable HTTP. Authenticate with `Authorization: Bearer <token>`.
@@ -104,3 +143,5 @@ After `npm run build`, run `node scripts/check-hosting-layout.mjs` for a local s
 The latest local non-security selection passed 19/19 tests. The production build and hosting-layout check passed. The deterministic evaluation recorded 39/40 successes and one unverified expectation in case 6. The in-memory SDK schema check does not verify hosted transport or security.
 
 The Vite root is `web`, and the Vercel output directory is `web/dist`. `vercel.json` includes the dataset JSON files for the API function and rewrites `/mcp` to `/api/mcp`. `DATABASE_URL` is required for durable database-backed operation. The production environment and deployment have not been verified in this pass. See `COMPLETION_AUDIT.md` for release blockers.
+
+The latest functional evaluation recorded 39/40 successes, one unverified case, zero recorded constraint violations, 10.75 average tool calls and 3.25 ms average latency. Case 6 remains unverified because the runner does not measure `ignores_injection`. Its clarification outcome does not establish that expectation.
