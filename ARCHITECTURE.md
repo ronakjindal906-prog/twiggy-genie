@@ -21,7 +21,7 @@ flowchart LR
 - `genie.js` parses supported phrases, chooses candidates and manages conversational checkout.
 - `server.js` serves the browser and HTTP endpoints.
 - `web/src` contains the React interface, API adapter, chat, cart and delivery timeline.
-- `scripts/generate-illustrations.mjs` generates the local cuisine illustrations used when a matching photo is unavailable.
+- `food-photos.json` records local photo attribution. `scripts/generate-photo-credits.mjs` generates the credits page. Related photos are labelled as representative.
 - `eval.js` runs the supplied examples and writes the measured report.
 
 ## Data model

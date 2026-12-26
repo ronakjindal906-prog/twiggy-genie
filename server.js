@@ -16,7 +16,7 @@ async function body(req) {
   return raw ? JSON.parse(raw) : {};
 }
 const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css'};
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.jpg':'image/jpeg'};
 const dist=new URL('./web/dist/',import.meta.url);
 const builtFiles=new Map();
 if (existsSync(new URL('index.html',dist))) {
@@ -27,13 +27,33 @@ if (existsSync(new URL('index.html',dist))) {
       if (name.startsWith('illustration-') && name.endsWith('.svg')) builtFiles.set('/photos/'+name,new URL('photos/'+name,dist));
     }
   }
+  if (existsSync(new URL('photos/food/',dist))) {
+    for (const name of readdirSync(new URL('photos/food/',dist))) builtFiles.set('/photos/food/'+name,new URL('photos/food/'+name,dist));
+  }
+  if (existsSync(new URL('photo-credits.html',dist))) builtFiles.set('/photo-credits.html',new URL('photo-credits.html',dist));
   if (existsSync(new URL('favicon.svg',dist))) builtFiles.set('/favicon.svg',new URL('favicon.svg',dist));
 }
 const photoNames=['idli-sambar','masala-dosa','dal-makhani','misal-pav','paneer-butter-masala','pav-bhaji'];
+const foodPhotos=JSON.parse(readFileSync(new URL('food-photos.json',import.meta.url),'utf8'));
+const photoKeys=Object.keys(foodPhotos).sort((a,b)=>b.length-a.length);
+const representativePhotos={
+  'Mysore Masala Dosa':'Masala Dosa', 'Paneer Biryani':'Jeera Rice', 'Veg Dum Biryani':'Jeera Rice',
+  'Fish Fry':'Crab Masala', 'Prawn Curry':'Crab Masala', 'Fruit Custard':'Rasmalai',
+  'Quinoa Salad':'Bhel Puri', 'Sprouts Chaat':'Bhel Puri', 'Millet Khichdi':'Jeera Rice',
+  'Lemon Rice':'Jeera Rice', 'Paneer Tikka Salad':'Kadai Paneer', 'Grilled Chicken Bowl':'Butter Chicken',
+  'Veg Manchurian':'Chilli Paneer', 'Veg Thali (Coastal)':'Aloo Paratha'
+};
 function photoFor(name) {
-  const n=name.toLowerCase();
-  const match=photoNames.find(p=>n.includes(p.replaceAll('-',' ')));
-  return match ? '/photos/'+match+'.jpg' : null;
+  const base=name.replace(/\s*\((Regular|Special|Large|Combo)\)$/i,'');
+  const n=base.toLowerCase();
+  const original=photoNames.find(p=>n===p.replaceAll('-',' '));
+  if (original) return {image:'/photos/'+original+'.jpg',representative:false};
+  const key=photoKeys.find(k=>k.toLowerCase()===n);
+  if (key) return {image:foodPhotos[key].image,representative:false};
+  const related=representativePhotos[base];
+  if (related && foodPhotos[related]) return {image:foodPhotos[related].image,representative:true};
+  if (related==='Masala Dosa') return {image:'/photos/masala-dosa.jpg',representative:true};
+  return {image:null,representative:false};
 }
 export function createServer() {
   return http.createServer(async(req,res)=>{
@@ -41,7 +61,8 @@ export function createServer() {
     try {
       if (req.method==='GET' && builtFiles.has(path)) {
         const ext=path==='/'?'.html':path.slice(path.lastIndexOf('.'));
-        res.writeHead(200,{'content-type':(mime[ext] ?? 'application/octet-stream')+'; charset=utf-8'});
+        const contentType=mime[ext] ?? 'application/octet-stream';
+        res.writeHead(200,{'content-type':contentType+(['.jpg','.svg'].includes(ext)?'':'; charset=utf-8')});
         return res.end(readFileSync(builtFiles.get(path)));
       }
       const photo=photoNames.find(n=>path==='/photos/'+n+'.jpg');
@@ -84,7 +105,8 @@ export function createServer() {
         const byId=new Map(cityRestaurants.map(r=>[r.id,r]));
         return send(res,200,dishes.flatMap(d=>{
           const r=byId.get(d.restaurant_id);
-          return r?[{...d,restaurant:r.name,cuisine:r.cuisine,...eta(r,d,demo.address),photo:photoFor(d.name)}]:[];
+          const photo=photoFor(d.name);
+          return r?[{...d,restaurant:r.name,cuisine:r.cuisine,...eta(r,d,demo.address),photo:photo.image,photo_representative:photo.representative}]:[];
         }));
       }
       if (path==='/api/cart' && req.method==='GET') return send(res,200,demo.view());
@@ -96,9 +118,9 @@ export function createServer() {
         const picks=[];
         for (const r of restaurants) {
           const menu=callTool(demo,'get_menu',{restaurant_id:r.id,max_price:demo.profile.budget})
-            .sort((a,b)=>Number(!!photoFor(b.name))-Number(!!photoFor(a.name)) || b.rating-a.rating || a.eta_minutes-b.eta_minutes || a.price-b.price);
+            .sort((a,b)=>Number(!!photoFor(b.name).image)-Number(!!photoFor(a.name).image) || b.rating-a.rating || a.eta_minutes-b.eta_minutes || a.price-b.price);
           if (!menu.length) continue;
-          picks.push({dish:menu[0],restaurant:r,photo:photoFor(menu[0].name)});
+          picks.push({dish:menu[0],restaurant:r,photo:photoFor(menu[0].name).image});
         }
         picks.sort((a,b)=>Number(!!b.photo)-Number(!!a.photo) || b.restaurant.rating-a.restaurant.rating);
         for (const pick of picks) {

@@ -241,7 +241,7 @@ export function Index() {
         <Preferences g={g} />
       </main>
       <footer className="border-t py-5 text-center text-xs text-muted-foreground">
-        Twiggy Genie · Local ordering demonstration
+        Twiggy Genie · Local ordering demonstration · <a className="underline underline-offset-2" href="/photo-credits.html">Photo credits</a>
       </footer>
       <MobileBar g={g} />
       <Checkout g={g} />
