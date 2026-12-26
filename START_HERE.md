@@ -7,6 +7,7 @@ Open PowerShell and run
 ~~~powershell
 Set-Location "C:\Users\Ronak\Documents\Codex\2026-12-26\le\outputs\twiggy-genie"
 node --version
+npm install
 npm start
 ~~~
 

@@ -1,8 +1,8 @@
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Commerce, callTool, rpc } from './tools.js';
-import { restaurants } from './commerce.js';
+import { restaurants, dishes, eta } from './commerce.js';
 import { respond } from './genie.js';
 
 let demo = new Commerce({city:'Bengaluru',diet:'veg',allergens:['peanut'],budget:500});
@@ -16,7 +16,14 @@ async function body(req) {
   return raw ? JSON.parse(raw) : {};
 }
 const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css'};
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'};
+const dist=new URL('./web/dist/',import.meta.url);
+const builtFiles=new Map();
+if (existsSync(new URL('index.html',dist))) {
+  builtFiles.set('/',new URL('index.html',dist));
+  for (const name of readdirSync(new URL('assets/',dist))) builtFiles.set('/assets/'+name,new URL('assets/'+name,dist));
+  if (existsSync(new URL('favicon.svg',dist))) builtFiles.set('/favicon.svg',new URL('favicon.svg',dist));
+}
 const photoNames=['idli-sambar','masala-dosa','dal-makhani','misal-pav','paneer-butter-masala','pav-bhaji'];
 function photoFor(name) {
   const n=name.toLowerCase();
@@ -27,7 +34,16 @@ export function createServer() {
   return http.createServer(async(req,res)=>{
     const path=new URL(req.url,'http://localhost').pathname;
     try {
+      if (req.method==='GET' && builtFiles.has(path)) {
+        const ext=path==='/'?'.html':path.slice(path.lastIndexOf('.'));
+        res.writeHead(200,{'content-type':(mime[ext] ?? 'application/octet-stream')+'; charset=utf-8'});
+        return res.end(readFileSync(builtFiles.get(path)));
+      }
       const photo=photoNames.find(n=>path==='/photos/'+n+'.jpg');
+      if (req.method==='GET' && path==='/photos/meal.svg') {
+        res.writeHead(200,{'content-type':'image/svg+xml'});
+        return res.end(readFileSync(new URL('web/public/photos/meal.svg',import.meta.url)));
+      }
       if (req.method==='GET' && photo) {
         res.writeHead(200,{'content-type':'image/jpeg'});
         return res.end(readFileSync(new URL('photos/'+photo+'.jpg',import.meta.url)));
@@ -47,10 +63,25 @@ export function createServer() {
         const address=p.address;
         if (address && (!Number.isFinite(address.lat) || !Number.isFinite(address.lng)
           || Math.abs(address.lat)>90 || Math.abs(address.lng)>180)) return send(res,400,{error:'Invalid coordinates'});
-        demo=new Commerce({city:p.city,diet:p.diet,allergens:p.allergens,budget:p.budget,...(address?{address}: {})});
+        if (p.city===demo.profile.city && !address) {
+          Object.assign(demo.profile,{diet:p.diet,allergens:p.allergens,budget:p.budget});
+          for (const id of [...demo.cart.keys()]) {
+            const d=dishes.find(x=>x.id===id);
+            if (!d || !demo.eligible(d)) demo.set(id,0);
+          }
+          demo.previews.clear();demo.pending=null;
+        } else demo=new Commerce({city:p.city,diet:p.diet,allergens:p.allergens,budget:p.budget,...(address?{address}: {})});
         return send(res,200,demo.profile);
       }
       if (path==='/api/cities' && req.method==='GET') return send(res,200,[...new Set(restaurants.map(r=>r.city))]);
+      if (path==='/api/catalog' && req.method==='GET') {
+        const cityRestaurants=restaurants.filter(r=>r.city===demo.profile.city && r.is_open);
+        const byId=new Map(cityRestaurants.map(r=>[r.id,r]));
+        return send(res,200,dishes.flatMap(d=>{
+          const r=byId.get(d.restaurant_id);
+          return r?[{...d,restaurant:r.name,cuisine:r.cuisine,...eta(r,d,demo.address),photo:photoFor(d.name)}]:[];
+        }));
+      }
       if (path==='/api/cart' && req.method==='GET') return send(res,200,demo.view());
       if (path==='/api/discover' && req.method==='GET') {
         const cuisine=new URL(req.url,'http://localhost').searchParams.get('cuisine') || undefined;

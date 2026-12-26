@@ -7,7 +7,7 @@ test('HTTP app, MCP discovery and streamed chat',async()=>{
   const base='http://127.0.0.1:'+server.address().port;
   const post=(path,data)=>fetch(base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
   try {
-    assert.match(await (await fetch(base)).text(),/Genie chat/);
+    assert.match(await (await fetch(base)).text(),/Twiggy Genie/);
     const cards=await (await fetch(base+'/api/discover')).json();
     assert.ok(cards.length>0 && cards.length<=4);
     assert.ok(cards.every(({dish})=>dish.veg_type==='veg' && !dish.allergens.includes('peanut')));

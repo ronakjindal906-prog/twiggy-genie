@@ -2,17 +2,20 @@
 
 A local food-ordering workspace built from the supplied Twiggy dataset. Genie turns a request into a ranked meal, shows its tool activity, and waits for checkout confirmation. The same commerce functions are available through an HTTP JSON-RPC MCP endpoint.
 
-The interface uses a compact editorial layout, responsive navigation and food photography from the [Lovable design draft](https://lovable.dev/projects/b0af5be1-d7df-44d3-ba0b-1dc262df4bde). Photos are illustrative and are served locally. Dishes without a matching photo use a vector illustration.
+The interface uses React and the exported components and styles from the [Lovable design](https://lovable.dev/projects/b0af5be1-d7df-44d3-ba0b-1dc262df4bde), adapted to the existing commerce API. Photos are illustrative and served locally. Dishes without a matching photo use a vector illustration. The hero uses available local food photos.
 
 ## Run locally
 
-Install Node.js 22 or later. No packages or API keys are required.
+Install Node.js 22 or later, then install the project dependencies. No API key is required for the local demo.
 
 ~~~sh
+npm install
 npm start
 ~~~
 
-Open http://127.0.0.1:3000. Set the PORT environment variable to change the port. The default listener is local only.
+Open http://127.0.0.1:3000. The start command builds the interface before starting the server. Set the PORT environment variable to change the port. The default listener is local only. After pulling UI changes, run `npm install` and restart.
+
+For further design work, see `LOVABLE_NEXT_PROMPT.md`. The repository remains the source of truth and future Lovable exports should be reviewed before merging.
 
 Try “order spicy food under 300”, then “make it two”, then “yes”. Try “my usual” after completing an order. Try “mujhe spicy veg food chahiye” and “haan” for the limited Hinglish flow. The sidebar shows the current cart and delivery timeline. Editing demo preferences resets the workspace.
 
