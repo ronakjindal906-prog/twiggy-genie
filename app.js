@@ -6,6 +6,9 @@ function bubble(who,text) {
   b.append(el('b',who),el('p',text));$('messages').append(b);return b;
 }
 function cartView(cart) {
+  const count=cart.items.reduce((n,d)=>n+d.quantity,0);
+  $('cartCount').textContent=count;
+  $('mobileCart').textContent='Cart · '+count+' items · '+money(cart.total ?? 0);
   const box=$('cart');box.replaceChildren();
   if (!cart.items.length) {box.append(el('p','Your cart is empty.','muted'));return;}
   for (const item of cart.items) {
@@ -74,8 +77,10 @@ async function discover() {
     const cards=await (await fetch('/api/discover?cuisine='+encodeURIComponent($('cuisineFilter').value))).json();
     box.replaceChildren();
     if(!cards.length){box.append(el('p','No matching dishes for this cuisine and profile.','muted'));return;}
-    for(const [i,{dish,restaurant}] of cards.entries()){
-      const card=el('article',null,'foodCard');card.append(plateArt(dish,restaurant.cuisine));
+    for(const {dish,restaurant,photo} of cards){
+      const card=el('article',null,'foodCard');
+      if(photo){const image=el('img',null,'foodPhoto');image.src=photo;image.alt='';image.loading='lazy';card.append(image);}
+      else card.append(plateArt(dish,restaurant.cuisine));
       const content=el('div',null,'cardContent');
       content.append(el('div',restaurant.cuisine,'cardCuisine'),el('h3',dish.name),el('p',restaurant.name,'muted'));
       const meta=el('div',null,'cardMeta');meta.append(el('span','★ '+dish.rating.toFixed(1)),el('span',dish.eta_minutes+' min'),el('span',money(dish.price)));content.append(meta);
@@ -153,6 +158,8 @@ function profileView(profile) {
   $('profile').replaceChildren();
   for(const v of [profile.city,profile.diet, ...profile.allergens.map(a=>'No '+a),money(profile.budget)+' budget']) $('profile').append(el('span',v,'tag'));
   $('city').value=profile.city;$('diet').value=profile.diet;$('budget').value=profile.budget;
+  $('navCity').textContent='⌖ '+profile.city;
+  $('navDiet').textContent=({veg:'Vegetarian',jain:'Jain',eggetarian:'Eggetarian',nonveg:'Non-vegetarian'})[profile.diet];
   for(const o of $('allergens').options)o.selected=profile.allergens.includes(o.value);
 }
 for (const city of await (await fetch('/api/cities')).json()) {
@@ -172,4 +179,7 @@ $('profileForm').onsubmit=async e=>{
 };
 cartView(await (await fetch('/api/cart')).json());
 $('cuisineFilter').onchange=discover;
+$('navCity').onclick=$('navDiet').onclick=()=>{$('profileEditor').open=true;$('preferences').scrollIntoView({block:'center'});};
+$('navCart').onclick=$('mobileCart').onclick=()=>$('checkout').scrollIntoView({block:'center'});
+for(const b of document.querySelectorAll('[data-prompt]')) b.onclick=()=>{send(b.dataset.prompt);$('genieChat').scrollIntoView({block:'start'});};
 discover();

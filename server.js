@@ -17,10 +17,21 @@ async function body(req) {
 }
 const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css'};
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
+const photoNames=['idli-sambar','masala-dosa','dal-makhani','misal-pav','paneer-butter-masala','pav-bhaji'];
+function photoFor(name) {
+  const n=name.toLowerCase();
+  const match=photoNames.find(p=>n.includes(p.replaceAll('-',' ')));
+  return match ? '/photos/'+match+'.jpg' : null;
+}
 export function createServer() {
   return http.createServer(async(req,res)=>{
     const path=new URL(req.url,'http://localhost').pathname;
     try {
+      const photo=photoNames.find(n=>path==='/photos/'+n+'.jpg');
+      if (req.method==='GET' && photo) {
+        res.writeHead(200,{'content-type':'image/jpeg'});
+        return res.end(readFileSync(new URL('photos/'+photo+'.jpg',import.meta.url)));
+      }
       if (req.method==='GET' && files[path]) {
         const file=files[path];
         res.writeHead(200,{'content-type':mime[file.slice(file.lastIndexOf('.'))]+'; charset=utf-8'});
@@ -46,12 +57,17 @@ export function createServer() {
         const restaurants=callTool(demo,'search_restaurants',{max_price:demo.profile.budget,...(cuisine?{cuisine}:{})});
         const cards=[];
         const cuisines=new Set();
+        const picks=[];
         for (const r of restaurants) {
-          if (cuisines.has(r.cuisine)) continue;
           const menu=callTool(demo,'get_menu',{restaurant_id:r.id,max_price:demo.profile.budget})
-            .sort((a,b)=>b.rating-a.rating || a.eta_minutes-b.eta_minutes || a.price-b.price);
+            .sort((a,b)=>Number(!!photoFor(b.name))-Number(!!photoFor(a.name)) || b.rating-a.rating || a.eta_minutes-b.eta_minutes || a.price-b.price);
           if (!menu.length) continue;
-          cards.push({dish:menu[0],restaurant:r});cuisines.add(r.cuisine);
+          picks.push({dish:menu[0],restaurant:r,photo:photoFor(menu[0].name)});
+        }
+        picks.sort((a,b)=>Number(!!b.photo)-Number(!!a.photo) || b.restaurant.rating-a.restaurant.rating);
+        for (const pick of picks) {
+          if (cuisines.has(pick.restaurant.cuisine)) continue;
+          cards.push(pick);cuisines.add(pick.restaurant.cuisine);
           if (cards.length===4) break;
         }
         return send(res,200,cards);

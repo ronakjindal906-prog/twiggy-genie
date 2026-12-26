@@ -2,6 +2,8 @@
 
 A local food-ordering workspace built from the supplied Twiggy dataset. Genie turns a request into a ranked meal, shows its tool activity, and waits for checkout confirmation. The same commerce functions are available through an HTTP JSON-RPC MCP endpoint.
 
+The interface uses a compact editorial layout, responsive navigation and food photography from the [Lovable design draft](https://lovable.dev/projects/b0af5be1-d7df-44d3-ba0b-1dc262df4bde). Photos are illustrative and are served locally. Dishes without a matching photo use a vector illustration.
+
 ## Run locally
 
 Install Node.js 22 or later. No packages or API keys are required.

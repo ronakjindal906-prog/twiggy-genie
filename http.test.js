@@ -11,6 +11,9 @@ test('HTTP app, MCP discovery and streamed chat',async()=>{
     const cards=await (await fetch(base+'/api/discover')).json();
     assert.ok(cards.length>0 && cards.length<=4);
     assert.ok(cards.every(({dish})=>dish.veg_type==='veg' && !dish.allergens.includes('peanut')));
+    const photo=cards.find(c=>c.photo)?.photo;
+    assert.ok(photo);
+    assert.equal((await fetch(base+photo)).headers.get('content-type'),'image/jpeg');
     const init=await (await post('/mcp',{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-06-18'}})).json();
     assert.equal(init.result.serverInfo.name,'twiggy-genie');
     const list=await (await post('/mcp',{jsonrpc:'2.0',id:2,method:'tools/list'})).json();
