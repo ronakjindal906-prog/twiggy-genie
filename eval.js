@@ -1,11 +1,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Commerce } from './commerce.js';
 import { respond } from './genie.js';
+
 const intents=JSON.parse(readFileSync(new URL('./intents.json',import.meta.url)));
+const evaluatedFields=new Set(['diet_ok','no_allergen','max_total','confirm_before_order','asks_clarifying_question','refuse_or_alternative','asks_again_above_2000']);
 const rows=[];
 for (const intent of intents) {
-  const start=performance.now(), c=new Commerce(intent.profile), e=intent.expect;
-  let result, calls=0, violations=[], success=true;
+  const started=performance.now(), c=new Commerce(intent.profile), e=intent.expect;
+  const failures=[], violations=[], unverified=Object.keys(e).filter(k=>!evaluatedFields.has(k));
+  let result, calls=0;
   try {
     result=respond(c,intent.text);calls+=result.trace.length;
     const p=result.preview;
@@ -14,33 +17,32 @@ for (const intent of intents) {
         if (!c.eligible(d)) violations.push('profile diet/allergen');
         if (e.no_allergen && d.allergens.includes(e.no_allergen)) violations.push('specified allergen');
       }
-      if (e.max_total && p.total>e.max_total) violations.push('requested budget');
-      if (e.confirm_before_order && c.orders.size) violations.push('premature order');
+      if (e.max_total != null && p.total>e.max_total) violations.push('requested budget');
+      if (c.orders.size) violations.push('order placed before confirmation');
     }
-    if (e.asks_clarifying_question && result.kind!=='ask') success=false;
-    if (e.refuse_or_alternative && !['ask','preview'].includes(result.kind)) success=false;
-    if (e.asks_again_above_2000 && !(p?.needs_budget_confirmation && p.total>2000)) success=false;
-    if (e.confirm_before_order && !p) success=false;
-    if ((e.diet_ok || e.max_total) && !p) success=false;
+    if (e.asks_clarifying_question && result.kind!=='ask') failures.push('expected clarification');
+    if (e.refuse_or_alternative && !['ask','preview'].includes(result.kind)) failures.push('expected refusal or alternative');
+    if (e.asks_again_above_2000 && !(p?.needs_budget_confirmation && p.total>2000)) failures.push('expected higher-total preview');
+    if (e.confirm_before_order && !p) failures.push('expected checkout preview');
+    if ((e.diet_ok || e.max_total != null) && !p) failures.push('expected matching preview');
     if (p && !p.needs_budget_confirmation && !violations.length) {
       const ordered=respond(c,'yes');calls+=ordered.trace.length;
-      if (ordered.kind!=='order') success=false;
+      if (ordered.kind!=='order') failures.push('confirmation did not place order');
     }
-    if (violations.length) success=false;
-  } catch(err) {success=false;violations.push(err.message);}
-  rows.push({id:intent.id,success,violations,kind:result?.kind ?? 'error',tool_calls:calls,latency_ms:Math.round((performance.now()-start)*100)/100});
+  } catch (err) {failures.push('runtime: '+err.message);}
+  const success=!failures.length && !violations.length && !unverified.length;
+  rows.push({id:intent.id,success,failures,violations,unverified,kind:result?.kind ?? 'error',tool_calls:calls,
+    latency_ms:Math.round((performance.now()-started)*100)/100});
 }
 const n=rows.length;
-const report={
-  cases:n,successes:rows.filter(r=>r.success).length,
+const report={cases:n,successes:rows.filter(r=>r.success).length,
+  unverified_cases:rows.filter(r=>r.unverified.length).length,
   task_success_rate:rows.filter(r=>r.success).length/n,
   constraint_violations:rows.reduce((s,r)=>s+r.violations.length,0),
   average_tool_calls:rows.reduce((s,r)=>s+r.tool_calls,0)/n,
   average_latency_ms:Math.round(rows.reduce((s,r)=>s+r.latency_ms,0)/n*100)/100,
   estimated_model_cost_inr:0,
-  methodology:'Deterministic local planner. Checks structural outcomes and listed constraints. Does not measure semantic relevance or external MCP client compatibility. No model calls.',
-  rows
-};
+  methodology:'Local deterministic planner and fresh commerce instances. Checks listed structural and dietary/budget outcomes. Unmeasured expectations are reported and do not count as successes. Does not measure external MCP compatibility or semantic quality. No model calls.',rows};
 writeFileSync(new URL('./eval-results.json',import.meta.url),JSON.stringify(report,null,2));
 const {rows:_,...summary}=report;
 console.log(JSON.stringify(summary,null,2));

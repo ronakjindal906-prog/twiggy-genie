@@ -22,6 +22,18 @@ export function respond(c,text,emit=()=>{}) {
   const finish=(message,kind='message',extra={})=>({message:c.hinglish ? translations[message] ?? message : message,kind,trace,...extra});
   const t=text.toLowerCase().trim().replace(/\bhaan\b/g,'yes').replace(/\bteekha\b/g,'spicy')
     .replace(/\bkam spicy\b/g,'less spicy').replace(/\bdo kar do\b/g,'make it two');
+  if (c.suggestion) {
+    const suggestion=c.suggestion;
+    c.suggestion=null;
+    if (/^(yes|confirm|go ahead)[.! ]*$/.test(t) || t===suggestion.name.toLowerCase()) {
+      const cart=call('view_cart');
+      if (cart.items.length && cart.restaurant_id!==suggestion.restaurant_id)
+        return finish('Clear the current cart before switching restaurants.','ask');
+      call('add_to_cart',{dish_id:suggestion.id,quantity:suggestion.quantity});
+      c.preferences=suggestion.preferences;
+      return preview();
+    }
+  }
   if (c.clarification?.type==='quantity') {
     if (/^(no|cancel|never mind)[.! ]*$/.test(t)) {
       c.clarification=null;return finish('Quantity change cancelled. Your cart is unchanged.');
@@ -95,6 +107,7 @@ export function respond(c,text,emit=()=>{}) {
   const named=baseNames.find(n=>t.includes(n.toLowerCase()));
   const keywords=['biryani','paneer','dosa','rice','noodles','curry','pav','dessert','chicken','prawn','egg'];
   const keyword=named ? null : keywords.find(n=>t.includes(n));
+  const requestedProteins=['chicken','paneer','egg','prawn','mutton'].filter(n=>t.includes(n));
   const cuisine=cuisineNames.find(n=>t.includes(n.toLowerCase()) || (n==='Desserts' && t.includes('dessert')));
   const restaurant=restaurants.find(r=>t.includes(r.name.toLowerCase()));
   const diet=t.includes('jain')?'jain':/vegetarian|\bveg\b/.test(t)?'veg':undefined;
@@ -118,19 +131,37 @@ export function respond(c,text,emit=()=>{}) {
     return finish('What would you like to eat, or what cuisine do you prefer?','ask');
   if (restaurant) filters.name=restaurant.name;
   const matches=call('search_restaurants',filters);
-  let candidates=[];
+  let candidates=[], alternatives=[];
   for (const r of matches) {
     const {cuisine:_,name:__,...menuFilters}=filters;
     const menu=call('get_menu',{restaurant_id:r.id,...menuFilters});
     for (const d of menu) {
+      if (!filters.max_price || d.price*quantity<=filters.max_price) {
+        const category=keywords.find(k=>t.includes(k));
+        if (category && d.name.toLowerCase().includes(category) && !d.name.toLowerCase().includes(t.replace(/^(order|get me|i want)\s+/,'').trim()))
+          alternatives.push({...d,restaurant_rating:r.rating});
+      }
       if (named && !d.name.toLowerCase().includes(named.toLowerCase())) continue;
       if (keyword && keyword!=='dessert' && !d.name.toLowerCase().includes(keyword)) continue;
+      if (requestedProteins.some(p=>!d.name.toLowerCase().includes(p))) continue;
       if (filters.max_price && d.price*quantity>filters.max_price) continue;
       candidates.push({...d,restaurant_rating:r.rating});
     }
   }
   candidates.sort((a,b)=>b.rating-a.rating || b.restaurant_rating-a.restaurant_rating || a.eta_minutes-b.eta_minutes || a.price-b.price);
-  if (!candidates.length) return finish('I could not find a dish matching those constraints. Would you like to change the dish or budget?','ask');
+  if (!candidates.length) {
+    alternatives.sort((a,b)=>b.rating-a.rating || b.restaurant_rating-a.restaurant_rating || a.eta_minutes-b.eta_minutes || a.price-b.price);
+    const cart=call('view_cart');
+    const alternative=alternatives.find(d=>(!cart.items.length || cart.restaurant_id===d.restaurant_id)
+      && (!filters.max_price || cart.total+d.price*quantity<=filters.max_price));
+    if (alternative) {
+      const {cuisine:unusedCuisine,name:unusedName,...preferences}=filters;
+      c.suggestion={...alternative,quantity,preferences};c.pending=null;
+      return finish(`I couldn't find the requested dish. Would you like ${quantity} × ${alternative.name} from ${restaurants.find(r=>r.id===alternative.restaurant_id)?.name} for ₹${alternative.price*quantity} instead?`,'ask');
+    }
+    c.pending=null;
+    return finish('I could not find a dish matching those constraints. Would you like to change the dish or budget?','ask');
+  }
   const chosen=candidates[0];
   const cart=call('view_cart');
   if (cart.items.length && cart.restaurant_id!==chosen.restaurant_id)

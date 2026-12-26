@@ -98,3 +98,14 @@ test('less-spicy swaps relax the original minimum spice requirement',()=>{
   assert.equal(result.kind,'preview');
   assert.ok(result.preview.items[0].spice_level<pair[0].spice_level);
 });
+
+test('an unavailable requested dish offers a compliant alternative before adding it',()=>{
+  const c=new Commerce({city:'Mumbai',diet:'veg',allergens:['peanut'],budget:1000});
+  const offered=respond(c,'chicken biryani for two');
+  assert.equal(offered.kind,'ask');assert.ok(c.suggestion);
+  assert.equal(c.view().items.length,0);assert.equal(c.orders.size,0);
+  const accepted=respond(c,'yes');
+  assert.equal(accepted.kind,'preview');assert.equal(c.orders.size,0);
+  assert.ok(accepted.preview.items.every(d=>d.veg_type==='veg' && !d.allergens.includes('peanut')));
+  assert.equal(accepted.preview.items[0].quantity,2);
+});

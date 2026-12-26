@@ -28,7 +28,7 @@ npm run eval
 
 The evaluation runs all 40 supplied intents using fresh in-memory commerce instances and writes `eval-results.json`. The report records per-case outcomes, tool calls, latency and constraint violations. The planner makes no model calls, so estimated model cost is ₹0.
 
-The latest run scored 35/40 structural successes with zero recorded constraint violations. Timing varies by machine. The five failures concern unavailable local paneer biryani, chicken biryani or dessert requests, including repeated cases. The evaluator does not establish semantic quality or real-client compatibility. Some refusal cases can pass through a safe alternative or clarification.
+The latest run scored 34/40 structural successes with zero recorded constraint violations. One case has an expectation the evaluator does not measure and is counted as unverified. Five cases lack the requested matching preview for local paneer biryani, chicken biryani or dessert requests, including repeated cases. Timing varies by machine. The evaluator does not establish semantic quality or real-client compatibility. See each row’s `failures`, `violations` and `unverified` fields.
 
 ## Interfaces
 
@@ -68,3 +68,4 @@ OpenAI Codex assisted with implementation, tests, evaluation and documentation. 
 - The planner asks for a dish or cuisine when the request is vague. It ranks qualifying dishes by rating, restaurant rating, ETA and price.
 - A repeated evaluation failure exposed a city availability limitation. A future improvement is to offer explicitly labelled local alternatives while retaining the requested constraints.
 - Delivery ETA uses great-circle distance and an assumed travel speed of 18 km/h. Actual road travel can differ.
+- See `WALKTHROUGH.md` for a rehearsal outline and current limitations.
