@@ -15,6 +15,10 @@ const requiredTools = new Set([
 ]);
 
 function toZod(schema) {
+  if (Array.isArray(schema.type)) {
+    return z.union(schema.type.map(type => toZod({ ...schema, type })));
+  }
+  if (schema.type === 'null') return z.null();
   if (schema.type === 'string') {
     return schema.enum ? z.enum(schema.enum) : z.string();
   }
@@ -22,7 +26,7 @@ function toZod(schema) {
   if (schema.type === 'number') return z.number();
   if (schema.type === 'boolean') return z.boolean();
   if (schema.type === 'array') return z.array(toZod(schema.items));
-  if (schema.type === 'object') return z.object(toShape(schema)).strict();
+  if (schema.type === 'object') return z.object(toShape(schema)).passthrough();
   throw new Error(`Unsupported MCP schema type: ${schema.type}`);
 }
 
@@ -35,7 +39,7 @@ function toShape(schema) {
   return shape;
 }
 
-export async function handleMcp(req, res, commerce, onToolChange = async () => {}) {
+export function createMcpServer(commerce, onToolChange = async () => {}) {
   const server = new McpServer(
     { name: 'twiggy-genie', version: '1.0.0' },
     { capabilities: { tools: {} } }
@@ -46,7 +50,8 @@ export async function handleMcp(req, res, commerce, onToolChange = async () => {
       tool.name,
       {
         description: tool.description,
-        inputSchema: toShape(tool.inputSchema)
+        inputSchema: toShape(tool.inputSchema),
+        outputSchema: toShape(tool.outputSchema)
       },
       async args => {
         try {
@@ -67,6 +72,12 @@ export async function handleMcp(req, res, commerce, onToolChange = async () => {
       }
     );
   }
+
+  return server;
+}
+
+export async function handleMcp(req, res, commerce, onToolChange = async () => {}) {
+  const server = createMcpServer(commerce, onToolChange);
 
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

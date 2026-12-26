@@ -107,6 +107,9 @@ export function respond(c,text,emit=()=>{}) {
   // Restaurant names can contain dish words, such as Dosa House.
   // Exclude the restaurant name when interpreting the requested food.
   const restaurant=restaurants.find(r=>t.includes(r.name.toLowerCase()));
+  const requestedRestaurant=t.match(/^(?:order|find) from\s+([^,]+)(?:,|$)/)?.[1]?.trim();
+  if (requestedRestaurant && !restaurant)
+    return finish(`I couldn't find ${requestedRestaurant}. Which restaurant would you like?`,'ask');
   const foodText=restaurant ? t.replace(restaurant.name.toLowerCase(),' ') : t;
   const named=baseNames.find(n=>foodText.includes(n.toLowerCase()));
   const keywords=['biryani','paneer','dosa','rice','noodles','curry','pav','dessert','chicken','prawn','egg'];

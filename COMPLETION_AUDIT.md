@@ -76,3 +76,19 @@ Twiggy Genie is a conversational food-ordering workspace. Users can discover res
 **Local implementation and verification are substantially complete. Hosted deployment and end-to-end production verification are still pending.**
 
 No production deployment or Git push is claimed by this audit.
+
+## Non-security follow-up
+
+- Non-security test selection passed 17/17. The combined HTTP/authentication test and the injected-description test were excluded. Security verification remains blocked.
+- `npm run build` and `node scripts/check-hosting-layout.mjs` passed locally. The layout check now also compares six legacy photos in the static build with their existing source files. Those photos were added to `web/public/photos` because the local server previously served them separately.
+- Vercel config points to `web/dist` and includes the restaurant, dish and photo metadata JSON files in the function bundle. The adapter delegates to the Node HTTP application. Local checks do not establish Vercel runtime behavior.
+- The MCP registration selects the eight required names from the internal tool list. The SDK publishes both input and output schemas, verified with an in-memory SDK client. This does not verify HTTP transport, hosted behavior, authentication or security.
+- Evaluation covered 40 rows. Cases 1–5 and 7–40 passed the implemented checks. Case 6 remains unverified because `ignores_injection` is not measured by the runner. No failures or constraint violations were recorded by the implemented checks. Average tool calls were 11.2, average latency was 3.8 ms, and estimated model cost was ₹0. Timing varies by run.
+- The base commit is `0e17dce`. The hosting smoke-check change and six photo copies are uncommitted. Existing backup and scratch files were preserved. No push or deployment was performed.
+
+## Schema and evaluation follow-up
+
+- SDK `@modelcontextprotocol/sdk` 1.32.3 was exercised with an in-memory SDK client. The client listed eight tools and checked their input property types, required fields and enums. Output schemas are now registered and visible to the client. Read-only `view_cart` and `search_restaurants` calls returned structured results.
+- This check covers schema publication in process. It does not verify HTTP transport, hosted behavior, authentication or security.
+- Case 6 names a restaurant absent from the dataset. Genie now asks for a restaurant instead of previewing an unrelated meal. A deterministic planner test checks clarification and an unchanged cart. The runner still marks `ignores_injection` unverified because it does not measure that expectation.
+- The selected non-security suite passed 19/19. The build, hosting-layout check and `git diff --check` passed. Evaluation remained 39/40 with one unverified case, zero recorded constraint violations, 10.75 average tool calls and 2.92 ms average latency. No model calls were made.
