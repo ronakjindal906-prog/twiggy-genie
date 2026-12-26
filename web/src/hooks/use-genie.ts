@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getCity, replaceDishes, type Allergen } from "@/data/menu";
 import { cartTotals, type CartLine, type Prefs, type PricedLine, type ToolCall } from "@/lib/genie";
+import { readJsonResponse } from "@/lib/http-response.mjs";
 
 export interface ChatMessage {
   id: number; role: "user" | "genie"; text: string; tools: ToolCall[]; dishIds: string[]; error: boolean;
@@ -18,7 +19,7 @@ async function json(path: string, token: string, data?: unknown) {
     headers,
     ...(data === undefined ? {} : { body: JSON.stringify(data) }),
   });
-  const value = await r.json();
+  const value = await readJsonResponse(r);
   if (!r.ok) throw Error(value.error ?? "Request failed");
   return value;
 }

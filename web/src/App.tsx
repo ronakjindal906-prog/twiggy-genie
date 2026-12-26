@@ -11,6 +11,7 @@ import { Menu } from "@/components/genie/menu";
 import { ALLERGENS, CITIES, getDish, rupees } from "@/data/menu";
 import { useGenie, type Genie } from "@/hooks/use-genie";
 import { cn } from "@/lib/utils";
+import { readJsonResponse } from "@/lib/http-response.mjs";
 
 function DietToggle({ g }: { g: Genie }) {
   return (
@@ -266,7 +267,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (token: string, emai
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const result = await response.json();
+      const result = await readJsonResponse(response);
       if (!response.ok) throw Error(result.error || "Authentication failed");
       if (!result.token || !result.email) throw Error("Invalid session response");
       onAuthenticated(result.token, result.email);
