@@ -3,7 +3,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "web/dist",
   "functions": {
-    "api/*.js": {
+    "api/dispatch.js": {
       "includeFiles": "{restaurants.json,dishes.json,food-photos.json}"
     },
     "api/auth/*.js": {
@@ -11,15 +11,36 @@
     },
     "api/eval/*.js": {
       "includeFiles": "{restaurants.json,dishes.json,food-photos.json}"
-    },
-    "api/tools/*.js": {
-      "includeFiles": "{restaurants.json,dishes.json,food-photos.json}"
     }
   },
   "rewrites": [
     {
       "source": "/mcp",
-      "destination": "/api/mcp"
+      "has": [
+        {
+          "type": "query",
+          "key": "__tg_route"
+        }
+      ],
+      "destination": "/api/dispatch?__tg_reject=1"
+    },
+    {
+      "source": "/api/:path(.*)",
+      "has": [
+        {
+          "type": "query",
+          "key": "__tg_route"
+        }
+      ],
+      "destination": "/api/dispatch?__tg_reject=1"
+    },
+    {
+      "source": "/mcp",
+      "destination": "/api/dispatch?__tg_route=mcp"
+    },
+    {
+      "source": "/api/:path(.*)",
+      "destination": "/api/dispatch?__tg_route=:path"
     }
   ]
 }

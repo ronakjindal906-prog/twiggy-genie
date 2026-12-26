@@ -1,0 +1,4 @@
+# Keep legacy entry points in Git without creating Vercel functions.
+api/*.js
+!api/dispatch.js
+api/tools/
