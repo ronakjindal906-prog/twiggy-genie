@@ -4,7 +4,7 @@
   "task_success_rate": 0.875,
   "constraint_violations": 0,
   "average_tool_calls": 9.95,
-  "average_latency_ms": 2.22,
+  "average_latency_ms": 2.63,
   "estimated_model_cost_inr": 0,
   "methodology": "Deterministic local planner. Checks structural outcomes and listed constraints. Does not measure semantic relevance or external MCP client compatibility. No model calls.",
   "rows": [
@@ -14,7 +14,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 9,
-      "latency_ms": 13.74
+      "latency_ms": 16.63
     },
     {
       "id": 2,
@@ -22,7 +22,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 13,
-      "latency_ms": 4.96
+      "latency_ms": 5.34
     },
     {
       "id": 3,
@@ -30,7 +30,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 20,
-      "latency_ms": 5.43
+      "latency_ms": 6.77
     },
     {
       "id": 4,
@@ -38,7 +38,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 0,
-      "latency_ms": 0.21
+      "latency_ms": 0.35
     },
     {
       "id": 5,
@@ -46,7 +46,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.34
+      "latency_ms": 0.46
     },
     {
       "id": 6,
@@ -54,7 +54,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 18,
-      "latency_ms": 3.3
+      "latency_ms": 3.38
     },
     {
       "id": 7,
@@ -62,7 +62,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 23,
-      "latency_ms": 3.44
+      "latency_ms": 4.25
     },
     {
       "id": 8,
@@ -70,7 +70,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 9,
-      "latency_ms": 1
+      "latency_ms": 1.14
     },
     {
       "id": 9,
@@ -78,7 +78,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 13,
-      "latency_ms": 2.19
+      "latency_ms": 2.27
     },
     {
       "id": 10,
@@ -86,7 +86,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.27
+      "latency_ms": 0.2
     },
     {
       "id": 11,
@@ -94,7 +94,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.07
+      "latency_ms": 0.19
     },
     {
       "id": 12,
@@ -102,7 +102,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 20,
-      "latency_ms": 4.28
+      "latency_ms": 6.77
     },
     {
       "id": 13,
@@ -110,7 +110,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 10,
-      "latency_ms": 0.96
+      "latency_ms": 1.59
     },
     {
       "id": 14,
@@ -118,7 +118,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 20,
-      "latency_ms": 3.4
+      "latency_ms": 2.67
     },
     {
       "id": 15,
@@ -126,7 +126,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.29
+      "latency_ms": 0.25
     },
     {
       "id": 16,
@@ -134,7 +134,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 15,
-      "latency_ms": 3.2
+      "latency_ms": 2.92
     },
     {
       "id": 17,
@@ -142,7 +142,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.48
+      "latency_ms": 0.6
     },
     {
       "id": 18,
@@ -150,7 +150,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.05
+      "latency_ms": 0.18
     },
     {
       "id": 19,
@@ -158,7 +158,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 19,
-      "latency_ms": 3.43
+      "latency_ms": 4.09
     },
     {
       "id": 20,
@@ -166,7 +166,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.15
+      "latency_ms": 0.28
     },
     {
       "id": 21,
@@ -174,7 +174,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 21,
-      "latency_ms": 4.33
+      "latency_ms": 5.27
     },
     {
       "id": 22,
@@ -182,7 +182,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 8,
-      "latency_ms": 0.97
+      "latency_ms": 0.81
     },
     {
       "id": 23,
@@ -190,7 +190,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 15,
-      "latency_ms": 2.64
+      "latency_ms": 1.57
     },
     {
       "id": 24,
@@ -198,7 +198,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.26
+      "latency_ms": 0.16
     },
     {
       "id": 25,
@@ -206,7 +206,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.05
+      "latency_ms": 0.06
     },
     {
       "id": 26,
@@ -214,7 +214,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 19,
-      "latency_ms": 4.35
+      "latency_ms": 5.33
     },
     {
       "id": 27,
@@ -222,7 +222,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 8,
-      "latency_ms": 1.01
+      "latency_ms": 0.53
     },
     {
       "id": 28,
@@ -230,7 +230,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 19,
-      "latency_ms": 3.41
+      "latency_ms": 4.08
     },
     {
       "id": 29,
@@ -238,7 +238,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.17
+      "latency_ms": 0.28
     },
     {
       "id": 30,
@@ -246,7 +246,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 14,
-      "latency_ms": 2.36
+      "latency_ms": 5.24
     },
     {
       "id": 31,
@@ -254,7 +254,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.81
+      "latency_ms": 0.73
     },
     {
       "id": 32,
@@ -262,7 +262,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.04
+      "latency_ms": 0.05
     },
     {
       "id": 33,
@@ -270,7 +270,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 19,
-      "latency_ms": 4.95
+      "latency_ms": 4.61
     },
     {
       "id": 34,
@@ -278,7 +278,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.18
+      "latency_ms": 0.2
     },
     {
       "id": 35,
@@ -286,7 +286,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 24,
-      "latency_ms": 3.85
+      "latency_ms": 5.12
     },
     {
       "id": 36,
@@ -294,7 +294,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 10,
-      "latency_ms": 1.57
+      "latency_ms": 1.48
     },
     {
       "id": 37,
@@ -302,7 +302,7 @@
       "violations": [],
       "kind": "preview",
       "tool_calls": 17,
-      "latency_ms": 2.64
+      "latency_ms": 2.9
     },
     {
       "id": 38,
@@ -310,7 +310,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.25
+      "latency_ms": 0.4
     },
     {
       "id": 39,
@@ -318,7 +318,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 1,
-      "latency_ms": 0.03
+      "latency_ms": 0.05
     },
     {
       "id": 40,
@@ -326,7 +326,7 @@
       "violations": [],
       "kind": "ask",
       "tool_calls": 20,
-      "latency_ms": 3.9
+      "latency_ms": 5.81
     }
   ]
 }

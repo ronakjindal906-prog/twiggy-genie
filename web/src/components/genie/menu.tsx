@@ -1,4 +1,4 @@
-import { Clock, Plus, SearchX, Star, TriangleAlert } from "lucide-react";
+import { Clock, Plus, Search, SearchX, Star, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -82,8 +82,11 @@ function DishCard({ dish, g }: { dish: Dish; g: Genie }) {
 export function Menu({ g }: { g: Genie }) {
   const [cuisine, setCuisine] = useState<Cuisine | "All">("All");
   const [limit, setLimit] = useState(24);
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
   const filtered = DISHES.filter(
-    (d) => (cuisine === "All" || d.cuisine === cuisine) && (g.prefs.diet === "any" || d.veg),
+    (d) => (cuisine === "All" || d.cuisine === cuisine) && (g.prefs.diet === "any" || (g.prefs.diet === "jain" ? d.jain : d.veg))
+      && (!term || `${d.name} ${d.restaurant} ${d.cuisine}`.toLowerCase().includes(term)),
   );
   const seen = new Set<string>();
   const ranked = [...filtered].sort((a,b) => b.rating - a.rating || a.eta - b.eta);
@@ -102,7 +105,7 @@ export function Menu({ g }: { g: Genie }) {
             Tonight near {g.city.area}
           </h2>
           <p className="text-sm text-muted-foreground" aria-live="polite">
-            {g.menuLoading ? "Checking kitchens…" : `${dishes.length} ${dishes.length === 1 ? "dish" : "dishes"} · ${g.prefs.diet === "veg" ? "vegetarian only" : "all diets"}`}
+            {g.menuLoading ? "Checking kitchens…" : `${dishes.length} ${dishes.length === 1 ? "dish" : "dishes"} · ${g.prefs.diet === "veg" ? "vegetarian only" : g.prefs.diet === "jain" ? "Jain only" : "all diets"}`}
           </p>
         </div>
         <div role="group" aria-label="Filter by cuisine" className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-1">
@@ -125,6 +128,14 @@ export function Menu({ g }: { g: Genie }) {
         </div>
       </div>
 
+      <label className="mt-3 flex max-w-sm items-center gap-2 rounded-full border bg-card px-3 py-2 text-sm">
+        <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="sr-only">Search dishes or kitchens</span>
+        <input value={query} onChange={e => { setQuery(e.target.value); setLimit(24); }}
+          placeholder="Search dishes or kitchens" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />
+        {query && <button type="button" className="text-xs font-medium text-primary" onClick={() => setQuery("")}>Clear</button>}
+      </label>
+
       {g.menuLoading ? (
         <ul aria-label="Loading dishes" aria-busy className="mt-4 grid grid-cols-1 gap-4 sm:flex sm:gap-4 sm:overflow-hidden sm:pb-4">
           {[0, 1, 2, 3, 4].map((i) => (
@@ -141,13 +152,13 @@ export function Menu({ g }: { g: Genie }) {
       ) : dishes.length === 0 ? (
         <div className="mt-4 flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card px-6 py-12 text-center">
           <SearchX className="size-6 text-muted-foreground" aria-hidden />
-          <p className="font-display text-lg">No {cuisine === "All" ? "" : cuisine} dishes match your diet</p>
+          <p className="font-display text-lg">No dishes match these filters</p>
           <p className="max-w-sm text-sm text-muted-foreground">
-            You're browsing vegetarian only. Show all cuisines or switch the diet filter to see more.
+            Try another cuisine or change your dietary preference to see more dishes.
           </p>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setCuisine("All")}>
-              Show all cuisines
+            <Button variant="outline" size="sm" onClick={() => { setCuisine("All"); setQuery(""); }}>
+              Clear search and cuisine
             </Button>
             <Button size="sm" onClick={() => g.setDiet("any")}>
               Include non-veg

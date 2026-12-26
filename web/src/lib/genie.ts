@@ -1,6 +1,6 @@
 import { getDish, type Allergen, type Dish } from "@/data/menu";
 export interface CartLine { dishId: string; qty: number }
-export interface Prefs { cityId: string; diet: "veg" | "any"; allergens: Allergen[]; budget: number }
+export interface Prefs { cityId: string; diet: "veg" | "jain" | "any"; allergens: Allergen[]; budget: number }
 export interface ToolCall { name: string; args: string; result: string; ms: number }
 export interface PricedLine { dish: Dish; qty: number; amount: number }
 export interface Totals { lines: PricedLine[]; count: number; subtotal: number; delivery: number; packaging: number; tax: number; total: number; overBy: number; eta: number }

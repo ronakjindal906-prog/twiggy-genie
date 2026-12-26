@@ -7,8 +7,10 @@ const wordNumbers = {one:1,two:2,three:3,four:4,five:5,ten:10};
 export function respond(c,text,emit=()=>{}) {
   const trace=[];
   const call=(name,args={})=>{
+    const started=performance.now();
     const result=callTool(c,name,args);
-    trace.push({name,args}); emit({type:'tool',name,args}); return result;
+    const ms=Math.round((performance.now()-started)*100)/100;
+    trace.push({name,args,ms}); emit({type:'tool',name,args,ms}); return result;
   };
   const hinglish=/\b(mujhe|chahiye|haan|kar do|karo|teekha|kam|wala)\b/i.test(text);
   if (hinglish) c.hinglish=true;
@@ -20,9 +22,12 @@ export function respond(c,text,emit=()=>{}) {
   const finish=(message,kind='message',extra={})=>({message:c.hinglish ? translations[message] ?? message : message,kind,trace,...extra});
   const t=text.toLowerCase().trim().replace(/\bhaan\b/g,'yes').replace(/\bteekha\b/g,'spicy')
     .replace(/\bkam spicy\b/g,'less spicy').replace(/\bdo kar do\b/g,'make it two');
-  if (/^(yes|confirm|place (the |my )?order|go ahead)[.! ]*$/.test(t)) {
+  const higherConfirmed=/^(confirm higher total|yes confirm higher total)[.! ]*$/.test(t);
+  if (higherConfirmed || /^(yes|confirm|place (the |my )?order|go ahead)[.! ]*$/.test(t)) {
     if (!c.pending) return finish('There is no current preview. Tell me what you would like to order.','ask');
-    const order=call('place_order',{confirmation_id:c.pending.confirmation_id,budget_confirmed:!!c.pending.needs_budget_confirmation});
+    if (c.pending.needs_budget_confirmation && !higherConfirmed)
+      return finish('The total exceeds your budget or ₹2,000. Say “confirm higher total” to approve it, or change the cart.','ask');
+    const order=call('place_order',{confirmation_id:c.pending.confirmation_id,budget_confirmed:higherConfirmed});
     c.pending=null;
     return finish('Order placed. Your delivery timeline is now live.','order',{order});
   }
@@ -49,18 +54,19 @@ export function respond(c,text,emit=()=>{}) {
   }
   const quantityMatch=t.match(/(?:^|order |make it |quantity to |for )(\d+|one|two|three|four|five|ten)\b/);
   const quantity=quantityMatch ? Number(quantityMatch[1]) || wordNumbers[quantityMatch[1]] : 1;
-  if (/^(make it|change (it|quantity) to)\b/.test(t)) {
+  if (/^(make it|change (it|quantity) to)\b/.test(t) && !/\b(less spicy|cheaper)\b/.test(t)) {
     const cart=call('view_cart');
     if (cart.items.length!==1 || !quantityMatch) return finish('Which item and quantity should I change?','ask');
     call('update_cart',{dish_id:cart.items[0].id,quantity});
     return preview();
   }
-  if (/^swap\b/.test(t)) {
+  if (/^(swap\b|make (it|this) (less spicy|cheaper)|something (less spicy|cheaper))/.test(t)) {
     const cart=call('view_cart');
     const item=cart.items.find(d=>t.includes(d.name.toLowerCase().split(' ')[0])) ?? (cart.items.length===1 ? cart.items[0] : null);
     if (!item) return finish('Which cart item should I swap?','ask');
     const menu=call('get_menu',{restaurant_id:item.restaurant_id,...(c.preferences ?? {})});
     const replacement=menu.filter(d=>d.id!==item.id && (/less spicy/.test(t) ? d.spice_level<item.spice_level : true)
+      && (/cheaper/.test(t) ? d.price<item.price : true)
       && cart.total-item.price*item.quantity+d.price*item.quantity <= (c.preferences?.max_price ?? c.profile.budget))
       .sort((a,b)=>b.rating-a.rating || a.price-b.price)[0];
     if (!replacement) return finish('I could not find a matching replacement in this restaurant.','ask');

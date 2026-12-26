@@ -6,7 +6,7 @@ export type SpiceLevel = 0 | 1 | 2 | 3;
 export const SPICE_LABEL: Record<SpiceLevel, string> = { 0: "Not spicy", 1: "Mild", 2: "Medium", 3: "Hot" };
 export interface Dish {
   id: string; name: string; restaurant: string; cuisine: Cuisine; price: number;
-  rating: number; ratingCount: string; eta: number; veg: boolean; spice: SpiceLevel;
+  rating: number; ratingCount: string; eta: number; veg: boolean; jain: boolean; spice: SpiceLevel;
   allergens: Allergen[]; image: string; blurb: string;
 }
 export const DISHES: Dish[] = [];
@@ -15,7 +15,7 @@ export function replaceDishes(rows: any[]) {
   DISHES.splice(0, DISHES.length, ...rows.map(d => ({
     id: d.id, name: d.name, restaurant: d.restaurant, cuisine: d.cuisine,
     price: d.price, rating: d.rating, ratingCount: "", eta: d.eta_minutes,
-    veg: d.veg_type === "veg", spice: Math.min(3, Math.max(0, d.spice_level - 1)) as SpiceLevel,
+    veg: d.veg_type === "veg", jain: d.veg_type === "veg" && d.jain_friendly, spice: Math.min(3, Math.max(0, d.spice_level - 1)) as SpiceLevel,
     allergens: d.allergens.map((a: string) => labels[a]).filter(Boolean),
     image: d.photo ?? "/photos/meal.svg",
     blurb: `${d.cuisine} · ${d.restaurant}`,

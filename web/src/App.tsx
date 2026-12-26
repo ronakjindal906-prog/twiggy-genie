@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 function DietToggle({ g }: { g: Genie }) {
   return (
     <div role="group" aria-label="Dietary preference" className="inline-flex shrink-0 rounded-full border bg-card p-0.5 text-sm">
-      {(["veg", "any"] as const).map((d) => (
+      {(["veg", "jain", "any"] as const).map((d) => (
         <button
           key={d}
           type="button"
@@ -25,7 +25,7 @@ function DietToggle({ g }: { g: Genie }) {
             g.prefs.diet === d ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-accent",
           )}
         >
-          {d === "veg" ? "Veg only" : "All"}
+          {d === "veg" ? "Veg only" : d === "jain" ? "Jain" : "All"}
         </button>
       ))}
     </div>
@@ -130,7 +130,7 @@ function Preferences({ g }: { g: Genie }) {
           <p className="mt-1 text-sm text-muted-foreground">The Genie applies these to every search and suggestion.</p>
           <p className="mt-3 text-sm">
             <span className="text-muted-foreground">Diet</span>{" "}
-            <span className="font-medium">{g.prefs.diet === "veg" ? "Vegetarian only" : "Everything"}</span>
+            <span className="font-medium">{g.prefs.diet === "veg" ? "Vegetarian only" : g.prefs.diet === "jain" ? "Jain" : "Everything"}</span>
           </p>
           <p className="text-sm">
             <span className="text-muted-foreground">Delivers to</span>{" "}

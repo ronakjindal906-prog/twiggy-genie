@@ -17,7 +17,7 @@ async function json(path: string, data?: unknown) {
   return value;
 }
 function fromProfile(p: any): Prefs {
-  return { cityId: p.city, diet: p.diet === "veg" ? "veg" : "any",
+  return { cityId: p.city, diet: p.diet === "veg" || p.diet === "jain" ? p.diet : "any",
     allergens: p.allergens.map((a: string) => labels[a]).filter(Boolean), budget: p.budget };
 }
 function cartLines(cart: any): CartLine[] {
@@ -34,6 +34,7 @@ export function useGenie() {
   const [failNext, setFailNext] = useState(false);
   const [menuLoading, setMenuLoading] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [approvalRequired, setApprovalRequired] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState("");
@@ -53,7 +54,7 @@ export function useGenie() {
   }
   useEffect(() => { sync().catch(e => setError(e.message)); return () => clearTimeout(saveTimer.current); }, []);
   async function persist(p: Prefs) {
-    const p2 = await json("/api/profile", { city: p.cityId, diet: p.diet === "veg" ? "veg" : "nonveg",
+    const p2 = await json("/api/profile", { city: p.cityId, diet: p.diet === "any" ? "nonveg" : p.diet,
       allergens: p.allergens.map(a => codes[a]), budget: p.budget });
     const normalized = fromProfile(p2); current.current = normalized; setPrefs(normalized);
     const [catalog, view] = await Promise.all([json("/api/catalog"), json("/api/cart")]);
@@ -74,7 +75,7 @@ export function useGenie() {
     if (!result) throw Error("No response from Genie");
     setCart(cartLines(result.cart));
     const tools: ToolCall[] = events.filter(e => e.type === "tool").map(e => ({
-      name: e.name, args: JSON.stringify(e.args), result: "completed", ms: 0,
+      name: e.name, args: JSON.stringify(e.args), result: "completed", ms: e.ms ?? 0,
     }));
     return { ...result, tools };
   }
@@ -93,7 +94,12 @@ export function useGenie() {
   async function openCheckout() {
     if (busy.current || !cart.length) return;
     busy.current = true;
-    try { await chat("review cart"); setCheckoutOpen(true); }
+    try {
+      const r = await chat("review cart");
+      if (!r.preview) throw Error("Could not prepare the checkout preview");
+      setApprovalRequired(!!r.preview.needs_budget_confirmation);
+      setCheckoutOpen(true);
+    }
     catch (e) { push("genie", (e as Error).message, { error: true }); }
     finally { busy.current = false; }
   }
@@ -103,7 +109,7 @@ export function useGenie() {
     if (busy.current || !cart.length) return;
     busy.current = true; setPlacing(true);
     try {
-      const r = await chat("yes");
+      const r = await chat(approvalRequired ? "confirm higher total" : "yes");
       if (!r.order) throw Error("Checkout did not return an order");
       setOrder({ id: r.order.order_id, lines: totals.lines, total: totals.total, eta: totals.eta, step: 0 });
       setCheckoutOpen(false); push("genie", r.message, { tools: r.tools }); setSuggestions(["spicy food under 300"]);
@@ -129,7 +135,7 @@ export function useGenie() {
   }
   return {
     ready, error, prefs, city, cart, totals, messages, suggestions, thinking, failNext, menuLoading,
-    checkoutOpen, placing, order, send, setFailNext, openCheckout, confirmOrder,
+    checkoutOpen, approvalRequired, placing, order, send, setFailNext, openCheckout, confirmOrder,
     cancelCheckout: () => { setCheckoutOpen(false); push("genie", "Checkout cancelled. Your cart is unchanged."); },
     retry: () => { if (lastText.current) void send(lastText.current); },
     newChat: () => { setMessages([]); setSuggestions(["spicy food under 300", "find a Jain lunch"]); },

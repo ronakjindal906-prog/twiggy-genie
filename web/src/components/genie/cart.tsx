@@ -38,18 +38,7 @@ export function Bill({ t }: { t: Totals }) {
         <dt className="text-muted-foreground">Item total</dt>
         <dd>{rupees(t.subtotal)}</dd>
       </div>
-      <div className={row}>
-        <dt className="text-muted-foreground">Delivery</dt>
-        <dd>{rupees(t.delivery)}</dd>
-      </div>
-      <div className={row}>
-        <dt className="text-muted-foreground">Packaging</dt>
-        <dd>{rupees(t.packaging)}</dd>
-      </div>
-      <div className={row}>
-        <dt className="text-muted-foreground">GST</dt>
-        <dd>{rupees(t.tax)}</dd>
-      </div>
+      <div className="text-xs text-muted-foreground">No additional fees in this demo.</div>
       <div className={cn(row, "border-t pt-2 text-base font-semibold")}>
         <dt>To pay</dt>
         <dd>{rupees(t.total)}</dd>
@@ -105,7 +94,7 @@ function Tracker({ g }: { g: Genie }) {
           </Button>
         ) : (
           <Button variant="outline" size="sm" onClick={g.advanceOrder}>
-            Simulate next update
+            Refresh status
           </Button>
         )}
       </div>

@@ -39,5 +39,35 @@ test('Genie previews, edits and waits for confirmation',()=>{
   assert.equal(respond(c,'order spicy food under 300').kind,'preview');
   assert.equal(c.orders.size,0);
   assert.equal(respond(c,'make it two').kind,'preview');
-  assert.equal(respond(c,'yes').kind,'order');
+  const confirmation=respond(c,'yes');
+  if (c.pending?.needs_budget_confirmation) {
+    assert.equal(confirmation.kind,'ask');
+    assert.equal(respond(c,'confirm higher total').kind,'order');
+  } else assert.equal(confirmation.kind,'order');
+});
+
+test('higher totals require a separate explicit acknowledgement',()=>{
+  const c=new Commerce({budget:200});
+  const d=dishes.find(d=>d.price>200 && restaurants.some(r=>r.id===d.restaurant_id && r.city===c.profile.city && r.is_open));
+  c.add(d.id);
+  assert.equal(respond(c,'review cart').preview.needs_budget_confirmation,true);
+  assert.equal(respond(c,'yes').kind,'ask');
+  assert.equal(c.orders.size,0);
+  assert.equal(respond(c,'confirm higher total').kind,'order');
+});
+
+test('a cheaper follow-up preserves the restaurant and quantity',()=>{
+  const c=new Commerce({budget:5000});
+  let pair;
+  for (const r of restaurants.filter(r=>r.city===c.profile.city && r.is_open)) {
+    const menu=c.menu(r.id).sort((a,b)=>a.price-b.price);
+    if (menu.length>1 && menu.at(-1).price>menu[0].price) {pair=[menu[0],menu.at(-1)];break;}
+  }
+  assert.ok(pair);
+  c.add(pair[1].id,2);
+  const result=respond(c,'make it cheaper');
+  assert.equal(result.kind,'preview');
+  assert.equal(result.preview.items[0].quantity,2);
+  assert.equal(result.preview.items[0].restaurant_id,pair[1].restaurant_id);
+  assert.ok(result.preview.total<pair[1].price*2);
 });

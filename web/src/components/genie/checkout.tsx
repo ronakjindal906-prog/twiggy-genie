@@ -1,4 +1,5 @@
 import { Clock, LoaderCircle, MapPin, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,6 +11,9 @@ import { VegMark } from "./bits";
 
 export function Checkout({ g }: { g: Genie }) {
   const t = g.totals;
+  const needsApproval = g.approvalRequired;
+  const [approved, setApproved] = useState(false);
+  useEffect(() => { if (!g.checkoutOpen) setApproved(false); }, [g.checkoutOpen]);
   return (
     <Dialog open={g.checkoutOpen} onOpenChange={(open) => !open && g.cancelCheckout()}>
       <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto sm:max-w-md">
@@ -30,7 +34,7 @@ export function Checkout({ g }: { g: Genie }) {
           {g.prefs.allergens.length > 0 && (
             <li className="flex items-center gap-2">
               <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
-              Kitchens told to avoid {g.prefs.allergens.join(", ").toLowerCase()}
+              Menu checked for {g.prefs.allergens.join(", ").toLowerCase()}
             </li>
           )}
         </ul>
@@ -56,12 +60,18 @@ export function Checkout({ g }: { g: Genie }) {
 
         <Bill t={t} />
         <BudgetWarning g={g} />
+        {needsApproval && (
+          <label className="flex items-start gap-2 rounded-lg border border-saffron-deep/40 bg-saffron-soft p-3 text-sm">
+            <input type="checkbox" className="mt-1 accent-primary" checked={approved} onChange={e => setApproved(e.target.checked)} />
+            <span>I approve the higher total of {rupees(t.total)} for this order.</span>
+          </label>
+        )}
 
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" className="h-11 rounded-full" onClick={g.cancelCheckout} disabled={g.placing}>
             Cancel
           </Button>
-          <Button className="h-11 rounded-full" onClick={g.confirmOrder} disabled={g.placing || t.count === 0}>
+          <Button className="h-11 rounded-full" onClick={g.confirmOrder} disabled={g.placing || t.count === 0 || (needsApproval && !approved)}>
             {g.placing ? (
               <>
                 <LoaderCircle className="animate-spin" /> Placing order…

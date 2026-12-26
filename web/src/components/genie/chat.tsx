@@ -130,15 +130,6 @@ export function Chat({ g }: { g: Genie }) {
           </div>
         </div>
         <div className="flex items-center gap-1">
-          <label className="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              className="size-3.5 accent-primary"
-              checked={g.failNext}
-              onChange={(e) => g.setFailNext(e.target.checked)}
-            />
-            Fail next reply
-          </label>
           <Button variant="ghost" size="sm" onClick={g.newChat}>
             <SquarePen /> New chat
           </Button>
