@@ -14,7 +14,7 @@ function DishCard({ dish, g }: { dish: Dish; g: Genie }) {
   const qty = g.cart.find((l) => l.dishId === dish.id)?.qty ?? 0;
   const clash = conflictingAllergens(dish, g.prefs);
   return (
-    <li className="group flex w-[240px] shrink-0 snap-start flex-col overflow-hidden rounded-xl border bg-card shadow-soft sm:w-[256px]">
+    <li className="group flex w-full shrink-0 snap-start flex-col overflow-hidden rounded-xl border bg-card shadow-soft sm:w-[256px]">
       <div className="relative aspect-[4/3] overflow-hidden border-b bg-muted">
         <img
           src={dish.image}
@@ -126,9 +126,9 @@ export function Menu({ g }: { g: Genie }) {
       </div>
 
       {g.menuLoading ? (
-        <ul aria-label="Loading dishes" aria-busy className="no-scrollbar -mx-4 mt-4 flex gap-4 overflow-hidden px-4 pb-4 sm:mx-0 sm:px-0">
+        <ul aria-label="Loading dishes" aria-busy className="mt-4 grid grid-cols-1 gap-4 sm:flex sm:gap-4 sm:overflow-hidden sm:pb-4">
           {[0, 1, 2, 3, 4].map((i) => (
-            <li key={i} className="w-[240px] shrink-0 overflow-hidden rounded-xl border bg-card sm:w-[256px]">
+            <li key={i} className="w-full shrink-0 overflow-hidden rounded-xl border bg-card sm:w-[256px]">
               <Skeleton className="aspect-[4/3] rounded-none" />
               <div className="space-y-2 p-3.5">
                 <Skeleton className="h-4 w-3/4" />
@@ -157,8 +157,8 @@ export function Menu({ g }: { g: Genie }) {
       ) : (
         <ul
           tabIndex={0}
-          aria-label="Dishes, scroll sideways for more"
-          className="-mx-4 mt-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:px-1"
+          aria-label="Dishes"
+          className="mt-4 grid grid-cols-1 gap-4 sm:flex sm:snap-x sm:overflow-x-auto sm:px-1 sm:pb-4"
         >
           {dishes.slice(0, limit).map((d) => (
             <DishCard key={d.id} dish={d} g={g} />
