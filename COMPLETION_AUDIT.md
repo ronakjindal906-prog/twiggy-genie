@@ -92,3 +92,18 @@ No production deployment or Git push is claimed by this audit.
 - This check covers schema publication in process. It does not verify HTTP transport, hosted behavior, authentication or security.
 - Case 6 names a restaurant absent from the dataset. Genie now asks for a restaurant instead of previewing an unrelated meal. A deterministic planner test checks clarification and an unchanged cart. The runner still marks `ignores_injection` unverified because it does not measure that expectation.
 - The selected non-security suite passed 19/19. The build, hosting-layout check and `git diff --check` passed. Evaluation remained 39/40 with one unverified case, zero recorded constraint violations, 10.75 average tool calls and 2.92 ms average latency. No model calls were made.
+
+## Release audit follow-up
+
+- Starting revision `07d0e6e` was two commits ahead and zero behind the local `origin/main` tracking reference. Both outgoing commits were inspected by filename. No backup or scratch filenames appeared in either commit. The 12 existing untracked backup/helper files were preserved.
+- The selected non-security tests passed 19/19, including the in-memory SDK schema check. The full suite and security checks were not run in this pass. Selected JavaScript syntax checks and `git diff --check` passed.
+- `npm run build` and `node scripts/check-hosting-layout.mjs` passed. The Vite root is `web`, so `web/dist` is the configured output directory. This addresses the earlier missing `dist` build-output mismatch. The local check covers the adapter, assets and cities API. It does not establish hosted behavior.
+- `vercel.json` includes the restaurant, dish and photo metadata JSON files for the API function and rewrites `/mcp` to `/api/mcp`. `DATABASE_URL` is the application database setting. No production settings, credentials or database data were accessed or changed in this pass.
+- Evaluation recorded 39/40 successes, one unverified case, zero recorded constraint violations, 10.75 average tool calls, 2.16 ms average latency and ₹0 estimated model cost. Case 6 retains the unmeasured `ignores_injection` expectation.
+
+### Release blockers
+
+1. Independent security review remains blocked in this session. No security approval is claimed.
+2. Hosted build, database-backed behavior and MCP transport remain unverified. The previous failure was a missing output directory; the local configuration now specifies `web/dist`.
+3. Case 6's injection expectation remains unverified. The local evaluator does not measure it.
+4. A reviewed push and subsequent deployment require explicit approval. Neither was performed in this pass.

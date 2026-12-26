@@ -98,3 +98,9 @@ Do not treat local build, database or MCP tests as proof of a successful hosted 
 The latest local deterministic evaluation recorded **39/40 structural successes**, **one unverified case**, and **zero recorded constraint violations**. The runner reports average tool calls, latency and estimated model cost in eval-results.json. It makes no model calls. These measurements do not establish hidden-test or external-client results.
 
 After `npm run build`, run `node scripts/check-hosting-layout.mjs` for a local smoke check of the hosting adapter, built assets and cities API. This does not validate a Vercel deployment. Commerce persistence configuration and its current limits are documented in `storage/README.md`.
+
+### Release audit follow-up
+
+The latest local non-security selection passed 19/19 tests. The production build and hosting-layout check passed. The deterministic evaluation recorded 39/40 successes and one unverified expectation in case 6. The in-memory SDK schema check does not verify hosted transport or security.
+
+The Vite root is `web`, and the Vercel output directory is `web/dist`. `vercel.json` includes the dataset JSON files for the API function and rewrites `/mcp` to `/api/mcp`. `DATABASE_URL` is required for durable database-backed operation. The production environment and deployment have not been verified in this pass. See `COMPLETION_AUDIT.md` for release blockers.
