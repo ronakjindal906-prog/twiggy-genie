@@ -158,10 +158,41 @@ export function respond(c,text,emit=()=>{}) {
   }
   candidates.sort((a,b)=>b.rating-a.rating || b.restaurant_rating-a.restaurant_rating || a.eta_minutes-b.eta_minutes || a.price-b.price);
   if (!candidates.length) {
+    // Search other restaurants if the named one has no eligible match.
+    if (restaurant) {
+      const {name:unusedName,...broadFilters}=filters;
+      const others=call('search_restaurants',broadFilters).filter(r=>r.id!==restaurant.id);
+      const cart=call('view_cart');
+      const limit=Math.min(c.profile.budget,filters.max_price ?? Infinity);
+      const category=keywords.find(k=>foodText.includes(k));
+      const options=[];
+      for (const r of others) {
+        const {cuisine:unusedCuisine,...menuFilters}=broadFilters;
+        for (const d of call('get_menu',{restaurant_id:r.id,...menuFilters})) {
+          if (cart.items.length && cart.restaurant_id!==d.restaurant_id) continue;
+          if (cart.total+d.price*quantity>limit) continue;
+          const label=d.name.toLowerCase();
+          const exact=(!named || label.includes(named.toLowerCase()))
+            && (!keyword || keyword==='dessert' || label.includes(keyword))
+            && requestedProteins.every(p=>label.includes(p));
+          if (!exact && (!category || !label.includes(category))) continue;
+          options.push({...d,restaurant_rating:r.rating,exact});
+        }
+      }
+      options.sort((a,b)=>Number(b.exact)-Number(a.exact) || b.rating-a.rating
+        || b.restaurant_rating-a.restaurant_rating || a.eta_minutes-b.eta_minutes || a.price-b.price);
+      const alternative=options[0];
+      if (alternative) {
+        const {cuisine:unusedCuisine,name:unusedName2,...preferences}=filters;
+        c.suggestion={...alternative,quantity,preferences};c.pending=null;
+        const other=others.find(r=>r.id===alternative.restaurant_id);
+        return finish(`${restaurant.name} has no matching dish. Would you like ${quantity} × ${alternative.name} from ${other.name} for ₹${alternative.price*quantity} instead?`,'ask');
+      }
+    }
     alternatives.sort((a,b)=>b.rating-a.rating || b.restaurant_rating-a.restaurant_rating || a.eta_minutes-b.eta_minutes || a.price-b.price);
     const cart=call('view_cart');
     const alternative=alternatives.find(d=>(!cart.items.length || cart.restaurant_id===d.restaurant_id)
-      && (!filters.max_price || cart.total+d.price*quantity<=filters.max_price));
+      && cart.total+d.price*quantity<=Math.min(c.profile.budget,filters.max_price ?? Infinity));
     if (alternative) {
       const {cuisine:unusedCuisine,name:unusedName,...preferences}=filters;
       c.suggestion={...alternative,quantity,preferences};c.pending=null;
