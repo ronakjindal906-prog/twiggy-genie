@@ -1,0 +1,126 @@
+import { dishes, restaurants } from './commerce.js';
+import { callTool } from './tools.js';
+const aliases = {peanuts:'peanut',groundnuts:'peanut','tree nuts':'tree_nut','tree nut':'tree_nut',nuts:'tree_nut',milk:'dairy',dairy:'dairy',gluten:'gluten',soy:'soy',eggs:'egg',egg:'egg',shellfish:'shellfish',prawns:'shellfish',prawn:'shellfish'};
+const cuisineNames = [...new Set(restaurants.map(r=>r.cuisine))];
+const baseNames = [...new Set(dishes.map(d=>d.name.replace(/ \((Regular|Special|Large|Combo)\)$/,'')))].sort((a,b)=>b.length-a.length);
+const wordNumbers = {one:1,two:2,three:3,four:4,five:5,ten:10};
+export function respond(c,text,emit=()=>{}) {
+  const trace=[];
+  const call=(name,args={})=>{
+    const result=callTool(c,name,args);
+    trace.push({name,args}); emit({type:'tool',name,args}); return result;
+  };
+  const hinglish=/\b(mujhe|chahiye|haan|kar do|karo|teekha|kam|wala)\b/i.test(text);
+  if (hinglish) c.hinglish=true;
+  const translations={
+    'Order placed. Your delivery timeline is now live.':'Order ho gaya! Delivery ka status timeline mein dikhega.',
+    'Here is your cart preview. Reply yes to place the order.':'Yeh aapka cart hai. Order confirm karne ke liye haan boliye.',
+    'What would you like to eat, or what cuisine do you prefer?':'Aapko kya khana hai? Koi dish ya cuisine batayein.'
+  };
+  const finish=(message,kind='message',extra={})=>({message:c.hinglish ? translations[message] ?? message : message,kind,trace,...extra});
+  const t=text.toLowerCase().trim().replace(/\bhaan\b/g,'yes').replace(/\bteekha\b/g,'spicy')
+    .replace(/\bkam spicy\b/g,'less spicy').replace(/\bdo kar do\b/g,'make it two');
+  if (/^(yes|confirm|place (the |my )?order|go ahead)[.! ]*$/.test(t)) {
+    if (!c.pending) return finish('There is no current preview. Tell me what you would like to order.','ask');
+    const order=call('place_order',{confirmation_id:c.pending.confirmation_id,budget_confirmed:!!c.pending.needs_budget_confirmation});
+    c.pending=null;
+    return finish('Order placed. Your delivery timeline is now live.','order',{order});
+  }
+  if (/^(no|cancel|never mind)[.! ]*$/.test(t)) {c.pending=null;return finish('Checkout paused. Your cart is still available.');}
+  if (/^(review|preview)( the| my)? cart[.! ]*$/.test(t)) {
+    const cart=call('view_cart');
+    if (!cart.items.length) return finish('Your cart is empty. What would you like to eat?','ask');
+    return preview();
+  }
+  if (/\b(my usual|usual order|mera usual)\b/.test(t)) {
+    const cart=call('view_cart');
+    if (cart.items.length) return finish('Please clear the current cart before repeating an order.','ask');
+    const previous=call('order_history').find(o=>o.status!=='CANCELLED');
+    if (!previous) return finish('You have no previous orders in this demo yet. What would you like?','ask');
+    for (const item of previous.items) call('add_to_cart',{dish_id:item.id,quantity:item.quantity});
+    c.preferences={};
+    return preview();
+  }
+  if (/^(clear|empty)( the| my)? cart[.! ]*$/.test(t)) {
+    const cart=call('view_cart');
+    for (const item of cart.items) call('update_cart',{dish_id:item.id,quantity:0});
+    c.pending=null;c.preferences={};
+    return finish('Cart cleared. What would you like to eat?');
+  }
+  const quantityMatch=t.match(/(?:^|order |make it |quantity to |for )(\d+|one|two|three|four|five|ten)\b/);
+  const quantity=quantityMatch ? Number(quantityMatch[1]) || wordNumbers[quantityMatch[1]] : 1;
+  if (/^(make it|change (it|quantity) to)\b/.test(t)) {
+    const cart=call('view_cart');
+    if (cart.items.length!==1 || !quantityMatch) return finish('Which item and quantity should I change?','ask');
+    call('update_cart',{dish_id:cart.items[0].id,quantity});
+    return preview();
+  }
+  if (/^swap\b/.test(t)) {
+    const cart=call('view_cart');
+    const item=cart.items.find(d=>t.includes(d.name.toLowerCase().split(' ')[0])) ?? (cart.items.length===1 ? cart.items[0] : null);
+    if (!item) return finish('Which cart item should I swap?','ask');
+    const menu=call('get_menu',{restaurant_id:item.restaurant_id,...(c.preferences ?? {})});
+    const replacement=menu.filter(d=>d.id!==item.id && (/less spicy/.test(t) ? d.spice_level<item.spice_level : true)
+      && cart.total-item.price*item.quantity+d.price*item.quantity <= (c.preferences?.max_price ?? c.profile.budget))
+      .sort((a,b)=>b.rating-a.rating || a.price-b.price)[0];
+    if (!replacement) return finish('I could not find a matching replacement in this restaurant.','ask');
+    call('update_cart',{dish_id:item.id,quantity:0});
+    call('add_to_cart',{dish_id:replacement.id,quantity:item.quantity});
+    return preview();
+  }
+  const named=baseNames.find(n=>t.includes(n.toLowerCase()));
+  const keywords=['biryani','paneer','dosa','rice','noodles','curry','pav','dessert','chicken','prawn','egg'];
+  const keyword=named ? null : keywords.find(n=>t.includes(n));
+  const cuisine=cuisineNames.find(n=>t.includes(n.toLowerCase()) || (n==='Desserts' && t.includes('dessert')));
+  const restaurant=restaurants.find(r=>t.includes(r.name.toLowerCase()));
+  const diet=t.includes('jain')?'jain':/vegetarian|\bveg\b/.test(t)?'veg':undefined;
+  const allergens=[];
+  for (const [alias,canonical] of Object.entries(aliases)) {
+    if (new RegExp('(?:no |without |allergic to |free of )'+alias+'\\b|\\b'+alias+'[- ]free').test(t)) allergens.push(canonical);
+  }
+  if (/no peanuts|peanut.free/.test(t)) allergens.push('peanut');
+  const budgetMatch=t.match(/(?:under|below|budget(?: of)?|up to)\s*(?:₹|rs\.?\s*)?(\d+)/);
+  const etaMatch=t.match(/(?:in|within|under)\s*(\d+)\s*(?:minutes?|mins?)/);
+  const filters={allergens};
+  if (diet) {
+    if (c.profile.diet==='jain' || (c.profile.diet==='veg' && diet!=='jain')) filters.diet=c.profile.diet;
+    else filters.diet=diet;
+  }
+  if (budgetMatch) filters.max_price=Number(budgetMatch[1]);
+  if (etaMatch) filters.max_eta=Number(etaMatch[1]);
+  if (/spicy|spice/.test(t)) filters.min_spice=4;
+  if (cuisine) filters.cuisine=cuisine;
+  if (!named && !keyword && !cuisine && !restaurant && !diet && !filters.min_spice)
+    return finish('What would you like to eat, or what cuisine do you prefer?','ask');
+  if (restaurant) filters.name=restaurant.name;
+  const matches=call('search_restaurants',filters);
+  let candidates=[];
+  for (const r of matches) {
+    const {cuisine:_,name:__,...menuFilters}=filters;
+    const menu=call('get_menu',{restaurant_id:r.id,...menuFilters});
+    for (const d of menu) {
+      if (named && !d.name.toLowerCase().includes(named.toLowerCase())) continue;
+      if (keyword && keyword!=='dessert' && !d.name.toLowerCase().includes(keyword)) continue;
+      if (filters.max_price && d.price*quantity>filters.max_price) continue;
+      candidates.push({...d,restaurant_rating:r.rating});
+    }
+  }
+  candidates.sort((a,b)=>b.rating-a.rating || b.restaurant_rating-a.restaurant_rating || a.eta_minutes-b.eta_minutes || a.price-b.price);
+  if (!candidates.length) return finish('I could not find a dish matching those constraints. Would you like to change the dish or budget?','ask');
+  const chosen=candidates[0];
+  const cart=call('view_cart');
+  if (cart.items.length && cart.restaurant_id!==chosen.restaurant_id)
+    return finish('Your cart contains a different restaurant. Clear it before switching restaurants?','ask');
+  call('add_to_cart',{dish_id:chosen.id,quantity});
+  const {cuisine:unusedCuisine,name:unusedName,...preferences}=filters;
+  c.preferences=preferences;
+  return preview();
+  function preview() {
+    const p=call('preview_order');
+    if (c.preferences?.max_price != null && p.total > c.preferences.max_price) p.needs_budget_confirmation=true;
+    c.pending=p;
+    return finish(p.needs_budget_confirmation
+      ? 'This total exceeds your budget or ₹2,000. Do you explicitly approve the higher total?'
+      : 'Here is your cart preview. Reply yes to place the order.','preview',{preview:p});
+  }
+}

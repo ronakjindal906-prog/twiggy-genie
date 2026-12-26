@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie | Food workspace</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+  <header><div class="brand"><span class="mark">✳</span><span>twiggy<span class="brandAccent"> genie</span></span></div><div class="headerRight"><span class="online">● &nbsp; Demo online</span><span class="avatar">G</span></div></header>
+  <main>
+    <section class="intro">
+      <div><div class="eyebrow">TWIGGY FOOD CONCIERGE</div><h1>Your food, thoughtfully picked.</h1><p>Discover a meal that fits your taste, time and dietary needs.</p></div>
+      <svg class="art" viewBox="0 0 200 140" aria-hidden="true">
+        <ellipse cx="103" cy="120" rx="70" ry="9" fill="#d6ad64" opacity=".35"/>
+        <path d="M30 65 Q36 116 101 121 Q165 116 173 65Z" fill="#217052"/>
+        <ellipse cx="101" cy="65" rx="72" ry="22" fill="#f9e9bc" stroke="#1b543f" stroke-width="3"/>
+        <g fill="#e88438"><ellipse cx="67" cy="64" rx="14" ry="8"/><ellipse cx="113" cy="73" rx="17" ry="8"/><ellipse cx="143" cy="60" rx="13" ry="7"/></g>
+        <g fill="#6b9a45"><ellipse cx="87" cy="57" rx="13" ry="7"/><ellipse cx="130" cy="55" rx="11" ry="6"/><ellipse cx="87" cy="75" rx="10" ry="6"/></g>
+        <g fill="#c54e37"><circle cx="74" cy="52" r="5"/><circle cx="105" cy="56" r="6"/><circle cx="153" cy="70" r="5"/></g>
+        <g fill="none" stroke="#af7833" stroke-width="3" stroke-linecap="round"><path d="M78 35 Q68 25 80 13"/><path d="M101 34 Q91 24 104 9"/><path d="M122 34 Q114 24 126 15"/></g>
+        <path d="M47 89 Q99 108 154 89" fill="none" stroke="#83b899" stroke-width="3"/>
+      </svg>
+    </section>
+    <section class="discovery" aria-labelledby="discoverTitle">
+      <div class="sectionBar"><div><div class="eyebrow">CURATED FOR YOU</div><h2 id="discoverTitle">Explore the menu</h2></div>
+        <label class="filterLabel">Cuisine <select id="cuisineFilter"><option value="">All cuisines</option><option>South Indian</option><option>North Indian</option><option>Chinese</option><option>Biryani</option><option>Street Food</option><option>Healthy</option><option>Desserts</option><option>Seafood</option></select></label>
+      </div>
+      <div id="cards" class="foodCards" aria-live="polite"></div>
+    </section>
+    <div class="workspace">
+      <section class="panel chatPanel">
+        <div class="panelHead"><div><div class="eyebrow">ASSISTANT</div><h2>Genie chat</h2></div><span class="pill">Tool-powered</span></div>
+        <div id="messages" aria-live="polite"><div class="bubble assistant"><b>Genie</b><p>Tell me what you’re craving. I’ll find options, check your preferences and show the cart before you order.</p></div></div>
+        <div class="suggestions" id="suggestions"><button>Spicy food under ₹300 in 30 minutes</button><button>Find a Jain lunch</button><button>Order paneer biryani</button></div>
+        <form id="chatForm"><label for="message" class="sr">Message Genie</label><input id="message" placeholder="Ask Genie for a meal…" autocomplete="off" required><button class="send" type="submit">Send ↑</button></form>
+        <div class="hint">Try “make it two” or “swap for something less spicy”.</div>
+      </section>
+      <aside class="side">
+        <section class="panel"><div class="eyebrow">DELIVERY PROFILE</div><h2>Your preferences</h2><div id="profile" class="profile"></div>
+          <details class="edit"><summary>Edit demo preferences</summary>
+            <form id="profileForm">
+              <label>City<select id="city"></select></label>
+              <label>Diet<select id="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label>
+              <label>Allergens<select id="allergens" multiple size="5"><option>peanut</option><option>tree_nut</option><option>dairy</option><option>gluten</option><option>soy</option><option>egg</option><option>shellfish</option></select></label>
+              <label>Budget (₹)<input id="budget" type="number" min="1" required></label>
+              <button class="send">Save and reset demo</button>
+              <small>Saving clears the current cart and orders.</small>
+            </form>
+          </details>
+        </section>
+        <section class="panel"><div class="eyebrow">CHECKOUT</div><h2>Live cart</h2><div id="cart"><p class="muted">Your cart is empty.</p></div></section>
+        <section class="panel"><div class="eyebrow">DELIVERY</div><h2>Order timeline</h2><div id="timeline"><p class="muted">Place an order to see its progress.</p></div></section>
+      </aside>
+    </div>
+    <footer>TWIGGY GENIE &nbsp; / &nbsp; Local demonstration · Commerce + MCP</footer>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body></html>

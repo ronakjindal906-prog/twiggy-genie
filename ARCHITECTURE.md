@@ -1,0 +1,36 @@
+# Architecture
+
+~~~mermaid
+flowchart LR
+  UI[Genie browser] --> Chat[Chat endpoint]
+  Chat --> Planner[Deterministic planner]
+  Client[MCP client] --> MCP[HTTP JSON-RPC endpoint]
+  Planner --> Tools[Shared tool dispatch]
+  MCP --> Tools
+  Tools --> Commerce[Commerce instance]
+  Commerce --> Data[Restaurant and dish JSON]
+  Commerce --> State[Cart, previews and orders]
+  UI --> Status[Order status endpoint]
+  Status --> Tools
+~~~
+
+## Components
+
+- `commerce.js` owns catalogue queries, delivery estimates, cart changes, checkout snapshots and simulated order status.
+- `tools.js` defines input and output schemas and maps tool calls to commerce operations.
+- `genie.js` parses supported phrases, chooses candidates and manages conversational checkout.
+- `server.js` serves the browser and HTTP endpoints.
+- `app.js` renders chat events, the cart and the delivery timeline.
+- `eval.js` runs the supplied examples and writes the measured report.
+
+## Data model
+
+Restaurant records contain city, coordinates, cuisine, rating and open status. Each dish references a restaurant and carries price, dietary classification, allergens, spice and prep time. A cart maps dish IDs to quantities and permits one restaurant at a time. A preview stores a cart snapshot and expiry. An order stores the snapshot, creation time and status.
+
+## Lifecycle
+
+The simulator advances from PLACED to ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED at twelve-second intervals. Cancellation is available during the first two stages. Status is calculated when requested and the browser polls every three seconds.
+
+## Trade-offs
+
+The deterministic planner is inexpensive and reproducible. Its phrase matching has limited language coverage and can ask for clarification even when a human could infer intent. The dataset has static open flags and allergen labels, which cannot establish real-world food safety. The current implementation stores one shared demo instance in memory and loses state on restart. Account and persistent storage features remain incomplete.
