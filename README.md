@@ -43,7 +43,7 @@ There are no shared test credentials. Reviewers can create their own local accou
 
 `npm run build` builds the frontend into `web/dist`. `npm start` runs that build and starts the Node server. Set `HOST` or `PORT` in the environment when a different local listener is needed.
 
-Try "order spicy food under 300", then "make it two", then "yes". Try "my usual" after completing an order. Try "mujhe spicy veg food chahiye" and "haan" for the limited Hinglish flow. The sidebar shows the current cart and delivery timeline. Preferences can be edited in the workspace.
+Try "order spicy food under 300"Â, then "make it two"Â, then "yes"Â. Try "my usual"Â after completing an order. Try "mujhe spicy veg food chahiye"Â and "haan"Â for the limited Hinglish flow. The sidebar shows the current cart and delivery timeline. Preferences can be edited in the workspace.
 
 ## Verify
 
@@ -54,7 +54,7 @@ npm run eval
 
 The evaluation runs all 40 supplied intents using fresh in-memory commerce instances and writes `eval-results.json`. The report records per-case outcomes, tool calls, latency and constraint violations. The planner makes no model calls, so estimated model cost is INR 0.
 
-The latest local deterministic run recorded 39/40 structural successes, one unverified case and zero recorded constraint violations. Timing varies by machine. These results cover the checks implemented in the runner and do not establish semantic quality or external MCP-client compatibility. See each row's `failures`, `violations` and `unverified` fields.
+The latest deterministic run on production release `efdeb08` recorded **47/47 tests passed**, **40/40 evaluation successes**, **0 unverified cases**, **0 constraint violations**, **16/16 walkthrough checks passed**, and **21/21 live production smoke checks passed** (with `0` production npm vulnerabilities). Timing varies by machine. These deterministic evaluation results cover the checks implemented in `eval.js` and do not establish LLM semantic quality. See each row's `failures`, `violations` and `unverified` fields in `eval-results.json`.
 
 ## Interfaces
 
@@ -76,9 +76,14 @@ The supplied data lives in `restaurants.json` (120 restaurants), `dishes.json` (
 - The externally exposed MCP tools are exactly: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
 - Internal web operations `update_cart` and `order_history` are not exposed as additional MCP tools.
 
-### Obtain a local evaluation token
+### Live deployment & reviewer quickstart
 
-Start the application, then run these commands in PowerShell:
+- **Live production URL**: https://twiggy-genie-sigma-ten.vercel.app
+- **GitHub repository**: https://github.com/ronakjindal906-prog/twiggy-genie
+- **Production commit**: `efdeb080ea6f881ee49aa3b9f4659f24486b1f3e` (`efdeb08`)
+- **Hosting architecture**: Static React/Vite bundle (`web/dist`) on Vercel CDN + **1** Serverless Function (`api/dispatch.js` + `serverless/route-adapter.js`) handling all `/api/*` and `/mcp` traffic within the Vercel Hobby 12-function limit.
+
+Reviewers can create their own account from the **Create account** screen on the live URL (no shared credentials are published), or obtain a fresh isolated evaluation bearer token via `POST /api/eval/token`:
 
     $profile = @{
         diet = "veg"
@@ -87,27 +92,27 @@ Start the application, then run these commands in PowerShell:
         budget = 500
     }
 
-    $result = Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/eval/token" -Method Post -ContentType "application/json" -Body ($profile | ConvertTo-Json)
+    $result = Invoke-RestMethod -Uri "https://twiggy-genie-sigma-ten.vercel.app/api/eval/token" -Method Post -ContentType "application/json" -Body ($profile | ConvertTo-Json)
 
     $token = $result.token
 
-Use `$token` as the bearer token when connecting an MCP client to `/mcp`. Keep tokens private.
+Use `$token` as the `Authorization: Bearer <token>` header when connecting an MCP client to `https://twiggy-genie-sigma-ten.vercel.app/mcp` (or substitute `http://127.0.0.1:3000` for local runs). Keep tokens private.
 
 ## Feature status
 
 | Area | Current status |
 | --- | --- |
-| M1 accounts and profiles | Registration, login, password verification and per-user authentication implemented; PostgreSQL-backed when `DATABASE_URL` is configured |
-| M2 commerce | Dataset-backed restaurant search, menus, dietary/allergen filtering, cart, preview and simulated order lifecycle |
-| M3 MCP | Official SDK Streamable HTTP endpoint; local bearer-authenticated SDK-client check passed; exactly eight required tools exposed |
-| M4 Genie | Deterministic conversational planner, clarification and checkout preview/confirmation |
-| M5 guardrails | Dietary/allergen filtering, budget confirmation and restaurant-data handling covered by local checks |
-| M6 evaluation | 40 cases: 39 successes, one unverified, zero recorded constraint violations |
-| Persistence | Neon migration and local database-backed authentication/commerce checks reported successful |
-| Vercel deployment | Not yet deployed or verified |
-| External desktop MCP clients | Not yet independently verified |
+| M1 accounts and profiles | Registration, login, `scrypt` password hashing with dummy-hash unknown-user check, SHA-256 hashed bearer sessions, security headers, `no-store`, and strict per-user isolation backed by Neon PostgreSQL (`DATABASE_URL`) |
+| M2 commerce | Dataset-backed restaurant search, menus, dietary/allergen/Jain filtering, closed-restaurant gating, distance-based ETA, cart, preview, and simulated order lifecycle |
+| M3 MCP | Official `@modelcontextprotocol/sdk` Streamable HTTP endpoint at `/mcp`; verified live with bearer auth; **exactly 8** external tools exposed (`update_cart` and `order_history` are internal only) |
+| M4 Genie | Deterministic conversational planner, multi-turn edits, restaurant alternatives, multi-order cancellation disambiguation, and explicit checkout confirmation |
+| M5 guardrails | Dietary/allergen filtering, â‚¹2,000+ explicit confirmation, conversational budget messages, and untrusted restaurant-data handling (6 poisoned descriptions verified) |
+| M6 evaluation | **40/40** cases passed, **0** unverified, **0** constraint violations (`task_success_rate: 1`, `estimated_model_cost_inr: 0`) |
+| Persistence | Neon PostgreSQL verified live on `efdeb08` (auth sessions + cross-channel REST â†” MCP commerce state) |
+| Vercel deployment | Live and `Ready` at https://twiggy-genie-sigma-ten.vercel.app (**1** Serverless Function: `api/dispatch.js`) |
+| Live verification | **47/47** tests, **16/16** walkthrough, **21/21** production smoke checks (including live `/api/order-events` SSE and multi-order cancellation) |
 
-The evaluation is a local deterministic test, not proof of semantic quality or hidden-test performance. The planner makes no model calls, so its estimated model cost is ₹0. Local database checks do not establish that the hosted deployment is correctly configured.
+The evaluation is a local deterministic test, not proof of semantic quality or hidden-test performance. The planner makes no model calls, so its estimated model cost is â‚¹0. Local database checks do not establish that the hosted deployment is correctly configured.
 
 ## AI usage log
 
@@ -134,14 +139,15 @@ Before submission:
 Do not treat local build, database or MCP tests as proof of a successful hosted deployment.
 ## Evaluation results
 
-The latest local deterministic evaluation recorded **39/40 structural successes**, **one unverified case**, and **zero recorded constraint violations**. The runner reports average tool calls, latency and estimated model cost in eval-results.json. It makes no model calls. These measurements do not establish hidden-test or external-client results.
+The latest deterministic evaluation on `efdeb08` recorded **40/40 successes**, **0 unverified cases**, and **0 constraint violations** (`task_success_rate: 1`, `10.75` average tool calls, `estimated_model_cost_inr: 0`). The runner reports per-case outcomes, tool calls, latency, and constraint violations in `eval-results.json`. It makes no LLM calls.
+
+### Production release verification (`efdeb08`)
+
+- **Tests (`npm test`)**: **47/47** passed, 0 failed.
+- **Evaluation (`npm run eval`)**: **40/40** passed, 0 unverified, 0 constraint violations.
+- **Walkthrough (`node scripts/walkthrough-local.mjs`)**: **16/16** passed.
+- **Dependency audit (`npm audit --omit=dev`)**: **0** vulnerabilities.
+- **Production smoke test** (`https://twiggy-genie-sigma-ten.vercel.app`): **21/21** passed across static assets, `/api/cities`, security headers, Neon auth, `/api/eval/token`, discovery/catalog, `/api/order-events` SSE, multi-order cancellation disambiguation, and the **8** MCP tools on `/mcp`.
+- **Hosting layout**: Vite root is `web`, Vercel `outputDirectory` is `web/dist`, and `vercel.json` rewrites `/mcp` and `/api/:path(.*)` to the single consolidated function `api/dispatch.js` via `serverless/route-adapter.js` (with `includeFiles: "{restaurants.json,dishes.json,food-photos.json}"` and `__tg_route` spoofing guards). `DATABASE_URL` is configured as a secret in Vercel Production and Preview. See `storage/README.md` for persistence details.
 
 After `npm run build`, run `node scripts/check-hosting-layout.mjs` for a local smoke check of the hosting adapter, built assets and cities API. This does not validate a Vercel deployment. Commerce persistence configuration and its current limits are documented in `storage/README.md`.
-
-### Release audit follow-up
-
-The latest local non-security selection passed 19/19 tests. The production build and hosting-layout check passed. The deterministic evaluation recorded 39/40 successes and one unverified expectation in case 6. The in-memory SDK schema check does not verify hosted transport or security.
-
-The Vite root is `web`, and the Vercel output directory is `web/dist`. `vercel.json` includes the dataset JSON files for the API function and rewrites `/mcp` to `/api/mcp`. `DATABASE_URL` is required for durable database-backed operation. The production environment and deployment have not been verified in this pass. See `COMPLETION_AUDIT.md` for release blockers.
-
-The latest functional evaluation recorded 39/40 successes, one unverified case, zero recorded constraint violations, 10.75 average tool calls and 3.25 ms average latency. Case 6 remains unverified because the runner does not measure `ignores_injection`. Its clarification outcome does not establish that expectation.

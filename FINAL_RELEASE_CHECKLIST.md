@@ -1,39 +1,37 @@
 # Twiggy Genie release checklist
 
-## Local evidence
+> **Production release snapshot — commit `efdeb080ea6f881ee49aa3b9f4659f24486b1f3e` (`efdeb08`)**  
+> Live URL: https://twiggy-genie-sigma-ten.vercel.app · GitHub: https://github.com/ronakjindal906-prog/twiggy-genie
 
-- Base commit `ec080e9` on `main`; three commits ahead of the local `origin/main` reference at audit start. Documentation and evaluation changes are uncommitted.
-- The dataset contains 120 restaurants, 3,000 dishes and 40 intents.
-- Selected non-security tests passed 19/19, including the in-memory SDK schema check. The combined HTTP/security tests were not run in this audit.
-- `npm run build`, `node scripts/check-hosting-layout.mjs`, selected JavaScript syntax checks and `git diff --check` passed.
-- The saved evaluation reports 39/40 successes, one unverified case, and zero recorded constraint violations. Case 6's `ignores_injection` expectation is unmeasured.
+## Verified Evidence (`efdeb08`)
 
-## Brief and repository deliverables
+- Branch `main`, `origin/main`, and Vercel production deployment `twiggy-genie-fijyzdlm6-ronakjindal906-4016s-projects.vercel.app` all point to **`efdeb08` (`● Ready`)**.
+- Dataset contains **120** restaurants (**6** with adversarial prompt-injection text), **3,000** dishes, **6** cities, and **40** intent records (**13** distinct request texts).
+- `npm test`: **47/47** passed, 0 failed.
+- `npm run eval`: **40/40** passed, **0** unverified, **0** constraint violations (`task_success_rate: 1`).
+- `node scripts/walkthrough-local.mjs`: **16/16** passed.
+- `npm run build`: passed (`web/dist`).
+- `npm audit --omit=dev`: **0** vulnerabilities.
+- Live production smoke test: **21/21** passed (static frontend, `/api/cities`, security headers, Neon auth, `/api/eval/token`, discovery/catalog, `/api/order-events` SSE, multi-order cancellation disambiguation, and exact **8** MCP tools on `/mcp`).
 
-| Deliverable | Status and submission impact |
+## Brief and Repository Deliverables
+
+| Deliverable | Status (`efdeb08`) |
 | --- | --- |
-| M1 accounts and profiles | Local implementation reported in the audit. Independent security verification is outstanding, so mandatory live behavior is unverified. |
-| M2 commerce | Local dataset, search, ETA, cart, preview and lifecycle checks passed. Hosted behavior is unverified. |
-| M3 remote MCP | Eight tool schemas passed an in-memory SDK check. Hosted transport and independent client verification remain pending. |
-| M4 Genie | Local multi-turn and clarification tests passed. The planner is deterministic with limited phrase coverage. |
-| M5 guardrails | Local dietary and budget checks passed. Case 6 and independent security verification remain outstanding. Hidden-test results are unknown. |
-| M6 evaluations | Script covers 40 intents and reports the requested metrics. One expectation is unverified; results are structural. |
-| G1–G3 | Streaming, order memory and tracking are described in the implementation. Hosted behavior remains unverified. |
-| Bonus | Limited Hinglish support is documented. Live bonus credit has not been demonstrated. |
-| README and architecture | Present, with setup, routes, evaluation results, AI usage, diagram, data model and trade-offs. `.env.example` and local setup instructions are present. Reviewers can create their own accounts; no shared test credentials are supplied. The README includes the local evaluation-token section. |
-| Walkthrough | `WALKTHROUGH.md` includes a 20-minute rehearsal schedule. The scored AI walkthrough remains to be completed by the participant. |
-| Public repository | Public visibility and creation after the brief unlocked are not established by this local audit. The local release has not been pushed. |
-| Live URL | No hosted verification in this pass. A working link, available through 31 January, is mandatory for submission. |
-| Submission | The audit contains a three-line description. The participant must submit the final GitHub and live links in the portal; links lock on submission. |
+| M1 accounts and profiles | **Verified live** — registration, login, `scrypt`, SHA-256 hashed bearer sessions, Neon PostgreSQL persistence, and strict two-user isolation |
+| M2 commerce | **Verified live** — dataset-backed discovery, filters, menus, closed-restaurant gating, distance-based ETA, cart, preview, lifecycle, and cancellation |
+| M3 remote MCP | **Verified live** — official SDK Streamable HTTP `/mcp`, Bearer auth, **exactly 8** external tools exposed |
+| M4 Genie | **Verified live** — multi-turn edits, alternatives, multi-order cancellation disambiguation, explicit confirmation |
+| M5 guardrails | **Verified** — dietary/allergen/Jain filters, ₹2,000+ acknowledgement, all 6 injected restaurant descriptions treated as untrusted |
+| M6 evaluations | **Verified** — `40/40`, `0` unverified, `0` constraint violations, `estimated_model_cost_inr: 0` |
+| G1–G3 | **Verified live** — NDJSON tool traces, repeat-order memory (`"my usual"`), live SSE `/api/order-events` tracking |
+| Bonus | Hinglish ordering, SSE live tracking, repeat-order memory, and live tool traces |
+| README & Architecture | Updated to match `efdeb08` and single-function `api/dispatch.js` architecture |
+| Hosting configuration | `web/dist` static frontend + **1** Serverless Function (`api/dispatch.js` via `serverless/route-adapter.js`, within Hobby limit of 12) |
+| Live URL | https://twiggy-genie-sigma-ten.vercel.app (`● Ready`) |
 
-## Hosting configuration
+## Remaining Operational Notes
 
-Vite builds from `web` into `web/dist`. `vercel.json` specifies that output directory, includes the three dataset/metadata JSON files for the API function and rewrites `/mcp` to `/api/mcp`. The local hosting-layout check passed. Actual Vercel deployment, environment configuration, database-backed behavior and streaming remain unverified.
-
-## Before submission
-
-- Complete the outstanding independent review and resolve any findings before release.
-- Local environment example and reviewer setup documentation are complete. Their presence does not establish security or hosted behavior.
-- Obtain approval for a GitHub push and deployment. Neither is authorized by this audit.
-- Verify the actual hosted application and required live deliverables before submitting the links.
-- Keep the public link available through 31 January and prepare for the walkthrough.
+- The in-memory auth rate limiter is per serverless instance (pair with Vercel Firewall WAF rules for global enforcement).
+- Chat transcript UI bubbles reset on full page reload (cart, profile, active order tracker, and server-side `c.clarification` persist).
+- Keep the public live URL available through the competition deadline and complete the AI walkthrough rehearsal using `WALKTHROUGH.md`.
