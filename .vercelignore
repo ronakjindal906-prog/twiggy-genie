@@ -1,4 +1,3 @@
-# Keep legacy entry points in Git without creating Vercel functions.
-api/*.js
-!api/dispatch.js
-api/tools/
+# Exclude local backups and helper docs from Vercel uploads.
+*.bak
+

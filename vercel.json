@@ -5,12 +5,6 @@
   "functions": {
     "api/dispatch.js": {
       "includeFiles": "{restaurants.json,dishes.json,food-photos.json}"
-    },
-    "api/auth/*.js": {
-      "includeFiles": "{restaurants.json,dishes.json,food-photos.json}"
-    },
-    "api/eval/*.js": {
-      "includeFiles": "{restaurants.json,dishes.json,food-photos.json}"
     }
   },
   "rewrites": [
