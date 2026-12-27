@@ -3,6 +3,13 @@ import { promisify } from 'node:util';
 
 const scrypt = promisify(scryptCallback);
 const SESSION_TTL = 12 * 60 * 60 * 1000;
+const DUMMY_SALT = randomBytes(16);
+const DUMMY_HASH = randomBytes(64);
+
+function safeEqualBytes(a, b) {
+  if (!Buffer.isBuffer(a) || !Buffer.isBuffer(b) || a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 export function createAuthStore(pool = null) {
   const users = new Map();
@@ -37,6 +44,9 @@ export function createAuthStore(pool = null) {
       throw Error('Email and password are required');
 
     email = email.trim().toLowerCase();
+
+    if (email.length > 254 || email.includes('\0') || password.includes('\0'))
+      throw Error('Enter a valid email address');
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       throw Error('Enter a valid email address');
@@ -74,6 +84,11 @@ export function createAuthStore(pool = null) {
 
     email = email.trim().toLowerCase();
 
+    if (email.length > 254 || email.includes('\0') || password.includes('\0')) {
+      await hashPassword(password, DUMMY_SALT);
+      throw Error('Invalid email or password');
+    }
+
     const result = pool
       ? await pool.query(
           'SELECT email, salt, password_hash FROM auth_users WHERE email = $1',
@@ -85,13 +100,11 @@ export function createAuthStore(pool = null) {
       ? result.rows[0]
       : users.get(email);
 
-    if (!user) throw Error('Invalid email or password');
-
-    const salt = user.salt;
-    const storedHash = pool ? user.password_hash : user.hash;
+    const salt = user ? user.salt : DUMMY_SALT;
+    const storedHash = user ? (pool ? user.password_hash : user.hash) : DUMMY_HASH;
     const attempted = await hashPassword(password, salt);
 
-    if (!timingSafeEqual(storedHash, attempted))
+    if (!user || !safeEqualBytes(storedHash, attempted))
       throw Error('Invalid email or password');
 
     return createSession(email);

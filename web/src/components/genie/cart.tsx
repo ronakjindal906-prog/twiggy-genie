@@ -89,15 +89,22 @@ function Tracker({ g }: { g: Genie }) {
           </li>
         ))}
       </ol>}
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {done || cancelled ? (
           <Button variant="outline" size="sm" onClick={g.dismissOrder}>
             Close tracker
           </Button>
         ) : (
-          <Button variant="outline" size="sm" onClick={g.advanceOrder}>
-            Refresh status
-          </Button>
+          <>
+            <Button variant="outline" size="sm" onClick={g.advanceOrder}>
+              Refresh status
+            </Button>
+            {o.step <= 1 && (
+              <Button variant="outline" size="sm" className="border-destructive/40 text-destructive hover:bg-destructive-soft" disabled={g.cancelling} onClick={() => { void g.cancelOrder(); }}>
+                {g.cancelling ? "Cancelling…" : "Cancel order"}
+              </Button>
+            )}
+          </>
         )}
       </div>
     </section>

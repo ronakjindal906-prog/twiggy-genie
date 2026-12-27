@@ -15,7 +15,7 @@ function DishCard({ dish, g }: { dish: Dish; g: Genie }) {
   const qty = g.cart.find((l) => l.dishId === dish.id)?.qty ?? 0;
   const clash = conflictingAllergens(dish, g.prefs);
   return (
-    <li className="group flex w-full shrink-0 snap-start flex-col overflow-hidden rounded-xl border bg-card shadow-soft sm:w-[256px]">
+    <li className="group flex w-full flex-col overflow-hidden rounded-2xl border bg-card shadow-soft transition-all motion-safe:hover:-translate-y-0.5 hover:shadow-elevated">
       <div className="relative aspect-[4/3] overflow-hidden border-b bg-muted">
         <img
           src={imageFailed ? "/photos/meal.svg" : dish.image}
@@ -39,7 +39,14 @@ function DishCard({ dish, g }: { dish: Dish; g: Genie }) {
             <VegMark veg={dish.veg} />
           </span>
           <div className="min-w-0">
-            <h3 className="font-display text-[17px] leading-snug">{dish.name}</h3>
+            <div className="flex items-center gap-1.5">
+              <h3 className="truncate font-display text-[17px] leading-snug">{dish.name}</h3>
+              {dish.jain && (
+                <span className="shrink-0 rounded-full bg-forest-soft px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                  Jain
+                </span>
+              )}
+            </div>
             <p className="truncate text-xs text-muted-foreground">{dish.restaurant}</p>
           </div>
         </div>
@@ -56,11 +63,13 @@ function DishCard({ dish, g }: { dish: Dish; g: Genie }) {
           </span>
           <Spice level={dish.spice} />
         </div>
-        {clash.length > 0 && (
+        {clash.length > 0 ? (
           <p className="inline-flex items-center gap-1 self-start rounded-full bg-destructive-soft px-2 py-0.5 text-[11px] font-medium text-destructive">
             <TriangleAlert className="size-3" aria-hidden />
             Contains {clash.join(", ").toLowerCase()}
           </p>
+        ) : (
+          <p className="text-[11px] font-medium text-primary">Suitable for your preferences</p>
         )}
         <div className="mt-auto flex items-center justify-between pt-1">
           <span className="text-base font-semibold tabular-nums">{rupees(dish.price)}</span>
@@ -84,9 +93,19 @@ function DishCard({ dish, g }: { dish: Dish; g: Genie }) {
   );
 }
 
-export function Menu({ g }: { g: Genie }) {
-  const [cuisine, setCuisine] = useState<Cuisine | "All">("All");
-  const [limit, setLimit] = useState(24);
+export function Menu({
+  g,
+  selectedCuisine,
+  onSelectCuisine,
+}: {
+  g: Genie;
+  selectedCuisine?: Cuisine | "All";
+  onSelectCuisine?: (next: Cuisine | "All") => void;
+}) {
+  const [localCuisine, setLocalCuisine] = useState<Cuisine | "All">("All");
+  const cuisine = selectedCuisine ?? localCuisine;
+  const setCuisine = onSelectCuisine ?? setLocalCuisine;
+  const [limit, setLimit] = useState(12);
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
   const filtered = DISHES.filter(
@@ -142,9 +161,9 @@ export function Menu({ g }: { g: Genie }) {
       </label>
 
       {g.menuLoading ? (
-        <ul aria-label="Loading dishes" aria-busy className="mt-4 grid grid-cols-1 gap-4 sm:flex sm:gap-4 sm:overflow-hidden sm:pb-4">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <li key={i} className="w-full shrink-0 overflow-hidden rounded-xl border bg-card sm:w-[256px]">
+        <ul aria-label="Loading dishes" aria-busy className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <li key={i} className="w-full overflow-hidden rounded-2xl border bg-card">
               <Skeleton className="aspect-[4/3] rounded-none" />
               <div className="space-y-2 p-3.5">
                 <Skeleton className="h-4 w-3/4" />
@@ -172,9 +191,8 @@ export function Menu({ g }: { g: Genie }) {
         </div>
       ) : (
         <ul
-          tabIndex={0}
           aria-label="Dishes"
-          className="mt-4 grid grid-cols-1 gap-4 sm:flex sm:snap-x sm:overflow-x-auto sm:px-1 sm:pb-4"
+          className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
         >
           {dishes.slice(0, limit).map((d) => (
             <DishCard key={d.id} dish={d} g={g} />
@@ -182,7 +200,11 @@ export function Menu({ g }: { g: Genie }) {
         </ul>
       )}
       {dishes.length > limit && !g.menuLoading && (
-        <Button variant="outline" size="sm" onClick={() => setLimit(n => n + 24)}>Show more dishes</Button>
+        <div className="mt-5 text-center">
+          <Button variant="outline" size="sm" className="rounded-full" onClick={() => setLimit(n => n + 12)}>
+            Show more dishes
+          </Button>
+        </div>
       )}
     </section>
   );

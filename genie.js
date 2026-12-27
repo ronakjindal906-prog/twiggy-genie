@@ -46,16 +46,135 @@ export function respond(c,text,emit=()=>{}) {
     call('update_cart',{dish_id:matches[0].id,quantity});
     return preview();
   }
+  const budgetLimitMessage = (p, askConfirm = false) => {
+    const convLimit = c.preferences?.max_price;
+    const cap = p.budget_limit ?? (convLimit != null && p.total > convLimit ? convLimit : p.total > 2000 ? 2000 : c.profile.budget);
+    const label = convLimit != null && cap === convLimit
+      ? `your ₹${convLimit.toLocaleString('en-IN')} limit for this request`
+      : cap === 2000 && p.total > 2000
+        ? 'the ₹2,000 order cap'
+        : `your ₹${Number(cap).toLocaleString('en-IN')} budget`;
+    return askConfirm
+      ? `This total (₹${p.total.toLocaleString('en-IN')}) exceeds ${label}. Say “confirm higher total” to approve it, or change the cart.`
+      : `This total (₹${p.total.toLocaleString('en-IN')}) exceeds ${label}. Do you explicitly approve the higher total?`;
+  };
+  const describeOrder = o => {
+    const restaurantName = restaurants.find(r => r.id === o.restaurant_id)?.name ?? o.restaurant_id ?? 'Unknown restaurant';
+    const dishSummary = (o.items ?? []).map(i => `${i.quantity ?? 1} × ${i.name}`).join(', ') || 'order';
+    return `${o.order_id.slice(0,8)} — ${dishSummary} from ${restaurantName}, ₹${o.total} (${o.status})`;
+  };
+  const promptCancelChoice = (active, cancellable) => {
+    c.clarification = { type: 'cancel_order', order_ids: cancellable.map(o => o.order_id) };
+    const options = cancellable.map(describeOrder).join('; ');
+    const locked = active.filter(o => !['PLACED','ACCEPTED'].includes(o.status));
+    const note = locked.length
+      ? ` Non-cancellable active orders: ${locked.map(describeOrder).join('; ')}.`
+      : '';
+    return finish(`Which order should I cancel? Reply with the order ID (or dish name): ${options}.${note}`, 'ask');
+  };
+  const attemptCancelTarget = (history, target) => {
+    if (!target) return finish('I could not find that order in your account.','ask');
+    if (target.status === 'CANCELLED') {
+      c.clarification = null;
+      return finish(`Order ${target.order_id} is already cancelled.`);
+    }
+    if (!['PLACED','ACCEPTED'].includes(target.status)) {
+      c.clarification = null;
+      return finish(`Order ${target.order_id} is already ${target.status.toLowerCase().replaceAll('_',' ')} and can no longer be cancelled.`,'ask');
+    }
+    const cancelled = call('cancel_order', { order_id: target.order_id });
+    c.clarification = null;
+    c.pending = null;
+    return finish(`Order ${cancelled.order_id} has been cancelled.`, 'order', { order: cancelled });
+  };
+  const explicitCancelOrder = /^(?:cancel|stop)(?: (?:it|this|the|my|current|active|latest)(?: order)?| order)(?: ([0-9a-f-]{8,}))?[.! ]*$/.exec(t);
+  const cancelByBareId = c.clarification?.type === 'cancel_order' ? /^([0-9a-f-]{8,})[.! ]*$/.exec(t) : null;
+  if (c.clarification?.type === 'cancel_order' && !explicitCancelOrder) {
+    if (/^(no|never mind|keep(?: it| them| both)?|don't cancel|do not cancel)[.! ]*$/.test(t)) {
+      c.clarification = null;
+      return finish('Okay, no order was cancelled.');
+    }
+    const history = call('order_history');
+    const active = history.filter(o => o.status !== 'CANCELLED' && o.status !== 'DELIVERED');
+    const cancellable = active.filter(o => ['PLACED','ACCEPTED'].includes(o.status));
+    if (t === 'cancel') {
+      if (!cancellable.length) {
+        c.clarification = null;
+        return finish('You have no cancellable active order.', 'ask');
+      }
+      return promptCancelChoice(active, cancellable);
+    }
+    const allowedIds = new Set(c.clarification.order_ids ?? []);
+    const candidates = history.filter(o => allowedIds.has(o.order_id));
+    if (cancelByBareId) {
+      const idPrefix = cancelByBareId[1];
+      const matches = candidates.filter(o => o.order_id.toLowerCase() === idPrefix || o.order_id.toLowerCase().startsWith(idPrefix));
+      if (matches.length === 1) return attemptCancelTarget(history, matches[0]);
+      if (matches.length > 1) return promptCancelChoice(active, matches.filter(o => ['PLACED','ACCEPTED'].includes(o.status)));
+      return finish('I could not match that order ID to the orders awaiting cancellation. Please reply with one of the listed order IDs.', 'ask');
+    }
+    const dishMatches = candidates.filter(o => {
+      const restaurantName = (restaurants.find(r => r.id === o.restaurant_id)?.name ?? '').toLowerCase();
+      const dishNames = (o.items ?? []).map(i => String(i.name ?? '').toLowerCase());
+      return (restaurantName && t.includes(restaurantName))
+        || dishNames.some(name => name && (t.includes(name) || name.split(/\W+/).filter(w => w.length > 3).some(w => t.includes(w))));
+    });
+    if (dishMatches.length === 1) return attemptCancelTarget(history, dishMatches[0]);
+    if (!cancellable.length) {
+      c.clarification = null;
+      return finish('You have no cancellable active order.', 'ask');
+    }
+    return promptCancelChoice(active, cancellable);
+  }
   const higherConfirmed=/^(confirm higher total|yes confirm higher total)[.! ]*$/.test(t);
   if (higherConfirmed || /^(yes|confirm|place (the |my )?order|go ahead)[.! ]*$/.test(t)) {
     if (!c.pending) return finish('There is no current preview. Tell me what you would like to order.','ask');
     if (c.pending.needs_budget_confirmation && !higherConfirmed)
-      return finish('The total exceeds your budget or ₹2,000. Say “confirm higher total” to approve it, or change the cart.','ask');
+      return finish(budgetLimitMessage(c.pending, true),'ask');
     const order=call('place_order',{confirmation_id:c.pending.confirmation_id,budget_confirmed:higherConfirmed});
     c.pending=null;
     return finish('Order placed. Your delivery timeline is now live.','order',{order});
   }
-  if (/^(no|cancel|never mind)[.! ]*$/.test(t)) {c.pending=null;return finish('Checkout paused. Your cart is still available.');}
+  if (explicitCancelOrder) {
+    const requestedId = explicitCancelOrder[1];
+    const history = call('order_history');
+    const active = history.filter(o => o.status !== 'CANCELLED' && o.status !== 'DELIVERED');
+    if (requestedId) {
+      const matches = history.filter(o => o.order_id.toLowerCase() === requestedId || o.order_id.toLowerCase().startsWith(requestedId));
+      if (matches.length > 1) return promptCancelChoice(active, matches.filter(o => ['PLACED','ACCEPTED'].includes(o.status)));
+      return attemptCancelTarget(history, matches[0]);
+    }
+    const cancellable = active.filter(o => ['PLACED','ACCEPTED'].includes(o.status));
+    if (cancellable.length > 1 || (active.length > 1 && cancellable.length === 1)) {
+      return promptCancelChoice(active, cancellable);
+    }
+    if (cancellable.length === 1) {
+      return attemptCancelTarget(history, cancellable[0]);
+    }
+    if (active.length) {
+      const latest = active[0];
+      return finish(`Order ${latest.order_id} is already ${latest.status.toLowerCase().replaceAll('_',' ')} and can no longer be cancelled.`, 'ask');
+    }
+    if (history.some(o => o.status === 'DELIVERED'))
+      return finish('Delivered orders can no longer be cancelled.', 'ask');
+    if (c.pending) { c.pending = null; return finish('Checkout paused. Your cart is still available.'); }
+    return finish('You have no active order to cancel.', 'ask');
+  }
+  if (/^(no|cancel|never mind)[.! ]*$/.test(t)) {
+    if (t === 'cancel' && !c.pending) {
+      const history = call('order_history');
+      const active = history.filter(o => o.status !== 'CANCELLED' && o.status !== 'DELIVERED');
+      const cancellable = active.filter(o => ['PLACED','ACCEPTED'].includes(o.status));
+      if (cancellable.length > 1 || (active.length > 1 && cancellable.length === 1)) {
+        return promptCancelChoice(active, cancellable);
+      }
+      if (cancellable.length === 1) {
+        return attemptCancelTarget(history, cancellable[0]);
+      }
+    }
+    c.pending=null;
+    return finish('Checkout paused. Your cart is still available.');
+  }
   if (/^(review|preview)( the| my)? cart[.! ]*$/.test(t)) {
     const cart=call('view_cart');
     if (!cart.items.length) return finish('Your cart is empty. What would you like to eat?','ask');
@@ -211,10 +330,18 @@ export function respond(c,text,emit=()=>{}) {
   return preview();
   function preview() {
     const p=call('preview_order');
-    if (c.preferences?.max_price != null && p.total > c.preferences.max_price) p.needs_budget_confirmation=true;
+    const convLimit=c.preferences?.max_price;
+    if (convLimit != null && p.total > convLimit) {
+      p.needs_budget_confirmation=true;
+      p.budget_limit=convLimit;
+    } else if (p.total > 2000) {
+      p.budget_limit=2000;
+    } else if (p.total > c.profile.budget) {
+      p.budget_limit=c.profile.budget;
+    }
     c.pending=p;
     return finish(p.needs_budget_confirmation
-      ? 'This total exceeds your budget or ₹2,000. Do you explicitly approve the higher total?'
+      ? budgetLimitMessage(p, false)
       : 'Here is your cart preview. Reply yes to place the order.','preview',{preview:p});
   }
 }

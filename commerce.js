@@ -116,11 +116,16 @@ export class Commerce {
     return {...cart, confirmation_id, expires_in_seconds:300, needs_budget_confirmation:cart.total > Math.min(2000,this.profile.budget)};
   }
   place(confirmation_id, budget_confirmed = false) {
+    if (typeof confirmation_id !== 'string' || !confirmation_id) throw Error('Preview the current cart again');
     const p = this.previews.get(confirmation_id);
     if (!p || p.expires < Date.now()) throw Error('Preview the current cart again');
     if (p.cart.total > Math.min(2000,this.profile.budget) && !budget_confirmed) throw Error('Confirm the higher total first');
     const r = restaurantById.get(p.cart.restaurant_id);
-    if (!r?.is_open) throw Error('Restaurant closed');
+    if (!r?.is_open || r.city !== this.profile.city) throw Error('Restaurant closed');
+    for (const item of p.cart.items) {
+      const current = dishById.get(item.id);
+      if (!current || !this.eligible(current)) throw Error('Cart item no longer matches your dietary preferences');
+    }
     const order = {order_id:randomUUID(), ...p.cart, created_at:Date.now(), status:'PLACED'};
     this.orders.set(order.order_id,order);
     this.cart.clear(); this.previews.clear();

@@ -28,8 +28,42 @@ function bearer(req) {
   const match = /^Bearer ([A-Za-z0-9_-]+)$/.exec(value);
   return match?.[1] ?? null;
 }
-const send = (res,status,data) => {
-  res.writeHead(status,{'content-type':'application/json; charset=utf-8'});
+const securityHeaders = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()'
+};
+const authRateBuckets = new Map();
+const RATE_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX = 60;
+function checkRateLimit(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+  const key = forwarded || req.socket?.remoteAddress || 'unknown';
+  const now = Date.now();
+  const bucket = (authRateBuckets.get(key) ?? []).filter(ts => now - ts < RATE_WINDOW_MS);
+  if (bucket.length >= RATE_LIMIT_MAX) return false;
+  bucket.push(now);
+  authRateBuckets.set(key, bucket);
+  if (authRateBuckets.size > 5000) {
+    for (const [k, v] of authRateBuckets) {
+      if (!v.some(ts => now - ts < RATE_WINDOW_MS)) authRateBuckets.delete(k);
+    }
+  }
+  return true;
+}
+function isInternalError(err) {
+  if (!err) return false;
+  const code = typeof err.code === 'string' ? err.code : '';
+  return /^[0-9A-Z]{5}$/.test(code) || /ECONN|ETIMEDOUT|ENOTFOUND|relation .* does not exist/i.test(String(err.message ?? ''));
+}
+const send = (res,status,data,extraHeaders={}) => {
+  res.writeHead(status,{
+    ...securityHeaders,
+    'content-type':'application/json; charset=utf-8',
+    'cache-control':'no-store',
+    ...extraHeaders
+  });
   res.end(JSON.stringify(data));
 };
 async function body(req) {
@@ -85,24 +119,25 @@ export function createServer() {
       if (req.method==='GET' && builtFiles.has(path)) {
         const ext=path==='/'?'.html':path.slice(path.lastIndexOf('.'));
         const contentType=mime[ext] ?? 'application/octet-stream';
-        res.writeHead(200,{'content-type':contentType+(['.jpg','.svg'].includes(ext)?'':'; charset=utf-8')});
+        res.writeHead(200,{...securityHeaders,'content-type':contentType+(['.jpg','.svg'].includes(ext)?'':'; charset=utf-8')});
         return res.end(readFileSync(builtFiles.get(path)));
       }
       const photo=photoNames.find(n=>path==='/photos/'+n+'.jpg');
       if (req.method==='GET' && path==='/photos/meal.svg') {
-        res.writeHead(200,{'content-type':'image/svg+xml'});
+        res.writeHead(200,{...securityHeaders,'content-type':'image/svg+xml'});
         return res.end(readFileSync(new URL('web/public/photos/meal.svg',import.meta.url)));
       }
       if (req.method==='GET' && photo) {
-        res.writeHead(200,{'content-type':'image/jpeg'});
+        res.writeHead(200,{...securityHeaders,'content-type':'image/jpeg'});
         return res.end(readFileSync(new URL('photos/'+photo+'.jpg',import.meta.url)));
       }
       if (req.method==='GET' && files[path]) {
         const file=files[path];
-        res.writeHead(200,{'content-type':mime[file.slice(file.lastIndexOf('.'))]+'; charset=utf-8'});
+        res.writeHead(200,{...securityHeaders,'content-type':mime[file.slice(file.lastIndexOf('.'))]+'; charset=utf-8'});
         return res.end(readFileSync(new URL(file,import.meta.url)));
       }
       if (path==='/api/eval/token' && req.method==='POST') {
+        if (!checkRateLimit(req)) return send(res,429,{error:'Too many requests'},{'retry-after':'60'});
         const p = await body(req);
         const cities = [...new Set(restaurants.map(r => r.city))];
         if (!p || !cities.includes(p.city)
@@ -123,12 +158,14 @@ export function createServer() {
       }
 
       if (path==='/api/auth/register' && req.method==='POST') {
+        if (!checkRateLimit(req)) return send(res,429,{error:'Too many requests'},{'retry-after':'60'});
         const credentials = await body(req);
         const session = await auth.register(credentials.email, credentials.password);
         workspaceFor(session.email);
         return send(res,201,session);
       }
       if (path==='/api/auth/login' && req.method==='POST') {
+        if (!checkRateLimit(req)) return send(res,429,{error:'Too many requests'},{'retry-after':'60'});
         const credentials = await body(req);
         const session = await auth.login(credentials.email, credentials.password);
         workspaceFor(session.email);
@@ -183,8 +220,9 @@ export function createServer() {
         const p=await body(req);
         const cities=[...new Set(restaurants.map(r=>r.city))];
         if (!cities.includes(p.city) || !['veg','jain','eggetarian','nonveg'].includes(p.diet)
-          || !Array.isArray(p.allergens) || !p.allergens.every(a=>typeof a==='string')
-          || !Number.isFinite(p.budget) || p.budget<=0) return send(res,400,{error:'Invalid preferences'});
+          || !Array.isArray(p.allergens) || p.allergens.length > 30
+          || !p.allergens.every(a=>typeof a==='string' && a.length > 0 && a.length <= 60)
+          || !Number.isFinite(p.budget) || p.budget<=0 || p.budget>100000) return send(res,400,{error:'Invalid preferences'});
         const address=p.address;
         if (address && (!Number.isFinite(address.lat) || !Number.isFinite(address.lng)
           || Math.abs(address.lat)>90 || Math.abs(address.lng)>180)) return send(res,400,{error:'Invalid coordinates'});
@@ -196,7 +234,9 @@ export function createServer() {
           }
           demo.previews.clear();demo.pending=null;
         } else {
+          const previousOrders = demo.orders;
           demo=new Commerce({city:p.city,diet:p.diet,allergens:p.allergens,budget:p.budget,...(address?{address}: {})});
+          demo.orders = new Map(previousOrders);
           workspaces.set(session.email,demo);
         }
         await persistCommerce();
@@ -217,7 +257,8 @@ export function createServer() {
         const id=new URL(req.url,'http://localhost').searchParams.get('order_id');
         const workspace=demo;
         const initial=workspace.track(id);
-        res.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-cache, no-transform','connection':'keep-alive'});
+        res.writeHead(200,{...securityHeaders,'content-type':'text/event-stream; charset=utf-8','cache-control':'no-cache, no-transform','connection':'keep-alive'});
+        res.write('retry: 3000\n\n');
         let last='';
         const publish=order=>{
           if (order.status===last) return;
@@ -228,7 +269,9 @@ export function createServer() {
         const timer=setInterval(()=>{
           try { publish(workspace.track(id)); } catch { res.end(); }
         },1000);
-        res.on('close',()=>clearInterval(timer));
+        const cleanup=()=>clearInterval(timer);
+        req.on('close',cleanup);
+        res.on('close',cleanup);
         publish(initial);
         return;
       }
@@ -266,14 +309,25 @@ export function createServer() {
       if (path==='/api/chat' && req.method==='POST') {
         const {text}=await body(req);
         if (typeof text!=='string' || text.length>2000) return send(res,400,{error:'Invalid message'});
-        res.writeHead(200,{'content-type':'application/x-ndjson; charset=utf-8','cache-control':'no-cache'});
+        res.writeHead(200,{...securityHeaders,'content-type':'application/x-ndjson; charset=utf-8','cache-control':'no-cache'});
         const emit=e=>res.write(JSON.stringify(e)+'\n');
         try { const result=respond(demo,text,emit); await persistCommerce(); emit({type:'result',...result,cart:demo.view()}); }
-        catch(e) {emit({type:'error',message:e.message});}
+        catch(e) {emit({type:'error',message:isInternalError(e)?'Internal server error':e.message});}
         return res.end();
       }
       return send(res,404,{error:'Not found'});
-    } catch(e) { return send(res,400,{error:e.message}); }
+    } catch(e) {
+      if (res.headersSent) {
+        console.error('Post-header error:', isInternalError(e) ? (e.code ?? e.name) : (e.name ?? 'Error'));
+        if (!res.writableEnded) res.end();
+        return;
+      }
+      if (isInternalError(e)) {
+        console.error('Server error:', e.code ?? e.name);
+        return send(res,500,{error:'Internal server error'});
+      }
+      return send(res,400,{error:e.message});
+    }
   });
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

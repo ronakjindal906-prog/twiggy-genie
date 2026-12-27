@@ -38,11 +38,12 @@ export const toolList = definitions.map(([name,description,properties,required])
 export function callTool(commerce,name,args={}) {
   const def = definitions.find(d=>d[0]===name);
   if (!def) throw Error('Unknown tool');
+  if (!args || typeof args !== 'object' || Array.isArray(args)) throw Error('Invalid arguments');
   const [, ,properties,required,fn] = def;
-  for (const key of required) if (args[key] == null) throw Error('Missing '+key);
+  for (const key of required) if (!Object.hasOwn(args,key) || args[key] == null) throw Error('Missing '+key);
   for (const [key,value] of Object.entries(args)) {
+    if (!Object.hasOwn(properties,key)) throw Error('Unexpected field '+key);
     const s=properties[key];
-    if (!s) throw Error('Unexpected field '+key);
     const type=Array.isArray(value)?'array':Number.isInteger(value)?'integer':typeof value;
     if (!(type===s.type || (s.type==='number' && type==='integer'))) throw Error('Invalid '+key);
     if (s.enum && !s.enum.includes(value)) throw Error('Invalid '+key);
